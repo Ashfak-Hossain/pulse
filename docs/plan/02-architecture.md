@@ -34,7 +34,8 @@ flowchart TB
   pulse --> out["Uber / Pathao links<br/>Web Push · Email"]
 ```
 
-The running app never calls the lab. Personal data never goes to Gemini.
+The running app never calls the lab. Personal data never goes to Gemini. (AI is in Future, ADR
+0013; the Gemini and lab parts of these diagrams describe that later design.)
 
 ## 3. Containers (C4 level 2)
 
@@ -64,20 +65,18 @@ flowchart TB
 
 `apps/simulator` sits outside both paths: it calls the API over HTTP as simulated users.
 
-| Container                | Tech                                                       | Responsibility                                                                             |
-| ------------------------ | ---------------------------------------------------------- | ------------------------------------------------------------------------------------------ |
-| `apps/web`               | Next.js (App Router), Tailwind, shadcn/ui, Serwist         | All screens; parses the grade report in the browser; installable PWA                       |
-| `apps/api`               | NestJS 12 on Node, Drizzle, Socket.IO                      | Every HTTP endpoint and WebSocket; writes business rows + outbox in one transaction        |
-| `apps/worker`            | Node, Kafka client, amqplib                                | Outbox relay, Kafka consumers, RabbitMQ job handlers, scheduler. Roles chosen by env       |
-| `apps/simulator`         | Node CLI                                                   | Synthetic campus and users from the real catalog; drives load through the real API         |
-| `services/forecast`      | Python (uv), LightGBM, onnxmltools                         | Trains forecast models; consumes `forecast.retrain` jobs; writes ONNX + `ml_model` row     |
-| `services/request-model` | Python (uv), transformers, optimum                         | Builds and evaluates the request model (choice: ADR 0012). Not deployed                    |
-| `services/roadgraph`     | C++17                                                      | Reads an OSM extract; Dijkstra from every H3 cell; writes `cell_distance` CSV + road graph |
-| PostgreSQL + PostGIS     | `postgis/postgis:18-3.6`                                   | Source of truth; RLS per campus                                                            |
-| Redis                    | `redis:8.8`                                                | Rate limits, OTP throttles, Socket.IO adapter, live locations (TTL), flag cache, caches    |
-| Kafka                    | `apache/kafka-native:4.4.0` (dev), `apache/kafka` (prod)   | Event log (topics in [05](05-events-and-jobs.md))                                          |
-| RabbitMQ                 | `rabbitmq:4-management`                                    | Job queues with retry tiers and `jobs.dead`                                                |
-| File store               | Port `FileStore`: local disk (dev) or S3-compatible (prod) | Timetable uploads, receipts, photos, exports, model artifacts                              |
+| Container            | Tech                                                       | Responsibility                                                                             |
+| -------------------- | ---------------------------------------------------------- | ------------------------------------------------------------------------------------------ |
+| `apps/web`           | Next.js (App Router), Tailwind, shadcn/ui, Serwist         | All screens; parses the grade report in the browser; installable PWA                       |
+| `apps/api`           | NestJS 12 on Node, Drizzle, Socket.IO                      | Every HTTP endpoint and WebSocket; writes business rows + outbox in one transaction        |
+| `apps/worker`        | Node, Kafka client, amqplib                                | Outbox relay, Kafka consumers, RabbitMQ job handlers, scheduler. Roles chosen by env       |
+| `apps/simulator`     | Node CLI                                                   | Synthetic campus and users from the real catalog; drives load through the real API         |
+| `services/roadgraph` | C++17                                                      | Reads an OSM extract; Dijkstra from every H3 cell; writes `cell_distance` CSV + road graph |
+| PostgreSQL + PostGIS | `postgis/postgis:18-3.6`                                   | Source of truth; RLS per campus                                                            |
+| Redis                | `redis:8.8`                                                | Rate limits, OTP throttles, Socket.IO adapter, live locations (TTL), flag cache, caches    |
+| Kafka                | `apache/kafka-native:4.4.0` (dev), `apache/kafka` (prod)   | Event log (topics in [05](05-events-and-jobs.md))                                          |
+| RabbitMQ             | `rabbitmq:4-management`                                    | Job queues with retry tiers and `jobs.dead`                                                |
+| File store           | Port `FileStore`: local disk (dev) or S3-compatible (prod) | Timetable uploads, receipts, photos, exports, model artifacts                              |
 
 ## 4. Repository map (final)
 
@@ -96,11 +95,9 @@ packages/
   money/          pure: largest remainder, Shapley, postings, balances, minimum transfers
   geo/            pure: H3 helpers, distances, meeting points, Kalman, HMM map matching, deviation
   catalog-adapters/ AIUB adapter, declarative-spec adapter, validator
-  request-parser/ request contract helpers, gazetteer, resolvePlace
-  ai-gateway/     AI provider port, Gemini adapter, sensitivity labels, rate limits
   ui/             shared React components (shadcn-based)
 services/
-  forecast/  request-model/  roadgraph/
+  roadgraph/
 infra/
   compose/        profiles: core, events, queue, tools, console, prod
   caddy/          production reverse proxy config

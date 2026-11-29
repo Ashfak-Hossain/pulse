@@ -102,7 +102,7 @@ import the AIUB catalog → search sections → resolve and save a routine → w
 | S40 | Web shell: Next.js app, Tailwind, shadcn in `packages/ui`, API client, sign-in, onboarding (profile, home pin map) | M2    | 1    | S29, S35 |
 | S41 | Calendar: admin events, class change reports + confirmations, `Class*` events                                      | M2    | 1    | S30      |
 | S42 | Requests: `POST /requests` (go now, planned), recurring plans, cancel, go-solo, `TripRequested`                    | M3    | 1    | S35      |
-| S43 | `@pulse/request-parser`: request contract, gazetteer + `resolvePlace`, golden set (no rules, ADR 0012)             | M3    | 1    |          |
+| S43 | ~~`@pulse/request-parser`~~ cancelled (ADR 0013)                                                                   | M3    | –    |          |
 
 Decide hosting by 21 Nov ([11](11-quality-and-ops.md) §4.4).
 
@@ -117,7 +117,7 @@ Decide hosting by 21 Nov ([11](11-quality-and-ops.md) §4.4).
 | S47 | Ledger 1: `shapleyShares`, `fareShares`, fare claims + votes, journal/postings with the deferred zero-sum trigger                | M2    | 2    | S45            |
 | S48 | Web: settings (profile, preferences, vehicles, contacts, sessions)                                                               | M2    | 1    | S40            |
 | S49 | Web: routine import (pdf.js in a worker, privacy test) + week view + class change report                                         | M3    | 1    | S38, S40, S41  |
-| S50 | Web: home, go now (outlook stub), plan, text request with editable chips                                                         | M3    | 1    | S42, S43, S40  |
+| S50 | Web: home, go now (outlook stub), plan, map request form (pickup pin, gate, now or a time; ADR 0013)                             | M3    | 1    | S42, S40       |
 | S55 | Web: crew card + trip screen (chat, MapLibre map, start/arrive)                                                                  | M3    | 1    | S45, S46       |
 
 **Gate, Saturday 28 Nov**: on staging, a scripted AIUB day runs end to end: catalog imported,
@@ -131,7 +131,7 @@ fails, week 5 starts by fixing it and wave 3 shrinks (§4).
 | S51 | Notifications: notifier consumer, budget, quiet hours, Web Push (VAPID), in-app, email fallback                       | A     | 2    | S15, S45      |
 | S52 | Safety: SOS, safety checks, safe-arrival deadlines, escalation, `sim_sms`, admin SOS console API                      | A     | 2    | S45, S51      |
 | S53 | Projectors: habits, reliability, fairness; standby backfill; no-shows; Autopilot generation job + baseline wait-or-go | A     | 2    | S45           |
-| S56 | Request model: pick the model (ADR 0012), dataset, training, `/requests/parse`, eval report vs fixed target           | A     | 3    | S43           |
+| S56 | ~~Request model~~ moved to Future (ADR 0013)                                                                          | A     | –    |               |
 | S57 | Ledger 2: weekly `ledger.settle` (`minTransfers`), simulated bKash pay, disputes + admin resolve                      | M2    | 2    | S47           |
 | S58 | Web: fare entry/confirm/dispute, wallet, crew ledger, settle                                                          | M2    | 2    | S47, S57      |
 | S59 | Web admin 1: catalog review, calendar, zones/gates/meeting-points map editor, reports, SOS, SMS inbox                 | M2    | 2    | S36, S37, S52 |
@@ -143,8 +143,8 @@ fails, week 5 starts by fixing it and wave 3 shrinks (§4).
 
 | ID  | Slice                                                                                                                                         | Owner | Wave | Dep.     |
 | --- | --------------------------------------------------------------------------------------------------------------------------------------------- | ----- | ---- | -------- |
-| S63 | Forecast: LightGBM quantiles in `services/forecast`, ONNX in the API, `forecast.retrain`, model registry, wait-or-go with λ                   | A     | 3    | S53      |
-| S64 | Onboarding agent: `@pulse/ai-gateway`, Gemini adapter, spec schema + SpecAdapter, validator, `ai.onboarding`                                  | A     | 3    | S31, S37 |
+| S63 | ~~Forecast: LightGBM quantiles~~ moved to Future (ADR 0013)                                                                                   | A     | –    |          |
+| S64 | ~~Onboarding agent~~ moved to Future (ADR 0013)                                                                                               | A     | –    |          |
 | S65 | `apps/simulator` + replay + `matcher-shadow` + playground/compare API                                                                         | A     | 3    | S44      |
 | S66 | GPS: Kalman + HMM map matching + deviation/long-stop in `location-monitor`                                                                    | A     | 3    | S46, S52 |
 | S67 | Fault-injection suite (Toxiproxy, killed consumers), replay determinism, 3,000-user benchmark (nightly)                                       | A     | 3    | S44, S65 |
@@ -183,6 +183,8 @@ Move items to "Future" in this order. Items lower in the list hurt the proposal'
 6. S63 LightGBM → keep the habit-blend baseline (**objective O3 half-met**).
 7. S56 request model → the form only, no free text (**O3 not met**). Last to cut, because O3 needs it.
 
+Applied 29 Nov (ADR 0013): items 3, 6 and 7 are cut, and S43 with them. O3 is not met.
+
 Never cut: tests, the outbox/idempotency rules, RLS, the money invariants, the privacy rules.
 
 ## 5. Research track (runs alongside)
@@ -190,7 +192,6 @@ Never cut: tests, the outbox/idempotency rules, RLS, the money invariants, the p
 | When            | What                                                                                             | Owner |
 | --------------- | ------------------------------------------------------------------------------------------------ | ----- |
 | 3–22 Nov        | Survey of ≥ 50 AIUB students (Google Form: commute mode, cost, times, interest, safety concerns) | M3    |
-| 15 Nov – 5 Dec  | Request-model data and training in the lab                                                       | A     |
 | by 21 Nov       | ≥ 20 volunteer grade reports tested **in the browser only** (we record pass/fail, never files)   | M3    |
 | 30 Nov – 13 Dec | Pilot with ≥ 30 users on staging; daily check-in; feedback form at the end                       | all   |
 
