@@ -1,6 +1,7 @@
 # 0012 — Request understanding: no rule parser; the form is the fallback
 
 Status: accepted
+Superseded by [0013](0013-no-ai-features-for-the-pilot.md)
 Date: 2026-11-20
 
 ## Context
