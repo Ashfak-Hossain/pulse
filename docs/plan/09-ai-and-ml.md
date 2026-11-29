@@ -1,5 +1,9 @@
 # 09 · AI and machine learning
 
+> **Moved to Future (ADR 0013, 29 Nov 2026).** None of the AI features below is built before
+> the final. The fallbacks are the features: the map request form and the habit blend. This page
+> is kept as the design for later.
+
 Three AI features. Each has a **non-AI version that ships first** and stays as the fallback
 (CLAUDE.md rule 10). For forecasting and onboarding it is also the baseline the AI must beat
 (objective O3); request understanding has a fixed accuracy target instead (ADR 0012).

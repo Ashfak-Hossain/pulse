@@ -19,7 +19,7 @@ distributes one-off jobs.
 - **Outbox, always.** A change that other services care about writes its business rows and an `outbox_event` row in one transaction. Never publish to Kafka directly from a request handler.
 - **Idempotent consumers.** Every consumer records `(consumer, event_id)` in `processed_event` in the same transaction as its effect.
 - **Functional core, imperative shell.** `packages/matching`, `packages/money` and `packages/geo` are pure functions: no database, network, clock or randomness without an injected seed. NestJS, PostgreSQL, Kafka and RabbitMQ are the shell.
-- **Ports and adapters.** AI providers (`ai-gateway`), timetable formats (`catalog-adapters`) and request parsers (`request-parser`) are interfaces with swappable implementations.
+- **Ports and adapters.** Timetable formats (`catalog-adapters`), road distances (`geo`) and outside services (mail, files) are interfaces with swappable implementations.
 - **Tenancy.** Every campus-scoped table has `campus_id` and a row-level security policy.
 
 ## Kafka topics
@@ -37,17 +37,14 @@ distributes one-off jobs.
 ## RabbitMQ jobs
 
 Exchange `jobs` (topic). Routing keys: `notify.push`, `notify.email`, `import.timetable`,
-`ai.onboarding` (one consumer, prefetch 1), `ledger.settle`, `forecast.retrain`.
+`ledger.settle`.
 Retries: waiting queues with a fixed TTL each (10 s, 1 min, 10 min) and a dead-letter exchange; then `jobs.dead`.
 
-## AI and models
+## AI
 
-| Feature                                     | Where it trains                                          | Where it runs                                      |
-| ------------------------------------------- | -------------------------------------------------------- | -------------------------------------------------- |
-| Departure forecast (LightGBM quantiles)     | Laptop, `services/forecast`                              | NestJS via `onnxruntime-node`                      |
-| Request understanding, English and Banglish | Chosen at its slice (ADR 0012), `services/request-model` | Locally in NestJS; the structured form as fallback |
-| Campus onboarding agent                     | Not trained                                              | Gemini free tier, public timetable files only      |
-
-The running app never calls the lab, and personal data never goes to the Gemini free tier.
+No AI features until after the final (ADR 0013). Requests come from a map form: pickup pin or
+saved home, a campus gate or meeting point, and "go now" or a time. Departure estimates use the
+habit blend, a plain average of past delays. The request model, LightGBM forecast and Gemini
+onboarding agent are in Future; if one comes back, CLAUDE.md rules 8 and 10 apply.
 
 See `docs/proposal/Pulse_Project_Proposal.pdf` (Section 12) for the full design, `docs/adr/` for decisions and `docs/code-structure.md` for how code is organised inside each app.

@@ -111,9 +111,9 @@ packages/ui/                    # shadcn components + Pulse tokens (colours, spa
 ## 6. UX rules
 
 - Mobile first (most riders use phones); works at 360 px; dark mode via Tailwind.
-- English interface; Banglish only in what users type.
-- Every parsed text request is shown as chips ("From campus · Mirpur 10 · after ML · women only")
-  that the user edits before confirming: the AI never acts alone.
+- English interface.
+- Requests are a map form, like a ride-hailing app: pickup pin or saved home, a campus gate or
+  meeting point, "go now" or a time. No free-text box (ADR 0013).
 - "Go alone" is always one tap away (proposal promise).
 - Empty states are honest: "3 more people on your route unlock crews" (never fake users).
 - Accessibility: WCAG 2.1 AA, keyboard reachable, labels on every control, axe in CI.
