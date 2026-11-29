@@ -4,7 +4,7 @@ request:
   url: '{{baseUrl}}/fares/split-preview'
   headers:
     Content-Type: application/json
-    Origin: http://localhost:5173
+    Origin: http://localhost:3000
   body:
     type: json
     content: '{"totalPaisa": 10000, "weights": [1, 1, 1]}'

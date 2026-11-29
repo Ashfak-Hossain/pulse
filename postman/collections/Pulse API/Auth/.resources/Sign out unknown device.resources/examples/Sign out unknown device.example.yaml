@@ -4,7 +4,7 @@ request:
   method: DELETE
   headers:
     Accept: application/json
-    Origin: http://localhost:5173
+    Origin: http://localhost:3000
 response:
   statusCode: 404
   statusText: Not Found

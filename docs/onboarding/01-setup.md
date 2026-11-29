@@ -154,15 +154,15 @@ pnpm --filter @pulse/api dev
 restarts it every time you save a file. You should see:
 
 ```
-[Nest] …  LOG [Bootstrap] API listening on http://127.0.0.1:3000
+[Nest] …  LOG [Bootstrap] API listening on http://127.0.0.1:4000
 ```
 
 Leave it running and open a second terminal:
 
 ```sh
-curl 127.0.0.1:3000/health          # {"status":"ok"}
-curl 127.0.0.1:3000/health/ready    # {"status":"ok","checks":{"database":"up"}}
-curl 127.0.0.1:3000/campuses        # {"items":[{"…","slug":"aiub",…}]}
+curl 127.0.0.1:4000/health          # {"status":"ok"}
+curl 127.0.0.1:4000/health/ready    # {"status":"ok","checks":{"database":"up"}}
+curl 127.0.0.1:4000/campuses        # {"items":[{"…","slug":"aiub",…}]}
 ```
 
 If you see AIUB, **your setup works.**
@@ -187,7 +187,7 @@ pnpm build          # compiles everything
 2. Create a workspace, then connect it to the repo folder (**Local View**): Postman reads the
    requests from `postman/` in your clone.
 3. Pick the **Pulse local** environment (top right). It sets `{{baseUrl}}` to
-   `http://127.0.0.1:3000`.
+   `http://127.0.0.1:4000`.
 4. Open **Campuses → Get AIUB** and press **Send**.
 
 From the terminal, with the API running: `pnpm api:postman` runs every request and its tests.
@@ -214,6 +214,6 @@ pnpm --filter @pulse/api dev
 | `relation "campus" does not exist`                     | Migrations have not run                              | `pnpm --filter @pulse/db db:migrate`                                                 |
 | `role "pulse_…" does not exist` or `is missing`        | Your database volume is older than the role script   | `pnpm infra:reset`, then `infra:up`, `db:migrate`, `infra:seed` (deletes local data) |
 | Editor: `Cannot find module '@pulse/contracts'`        | Workspace packages are used from their built `dist/` | `pnpm build` (or `pnpm --filter @pulse/contracts build`), then restart the TS server |
-| `EADDRINUSE: … :3000`                                  | The API is already running in another terminal       | Stop the other one (Ctrl+C) or set `PORT=3001`                                       |
+| `EADDRINUSE: … :4000`                                  | The API is already running in another terminal       | Stop the other one (Ctrl+C) or set `PORT=4001`                                       |
 | zsh: `no matches found: …@workspace:*`                 | zsh treats `*` as a file pattern                     | Put the argument in quotes: `'@pulse/x@workspace:*'`                                 |
 | `Cannot connect to the Docker daemon`                  | Docker is not running                                | Open OrbStack / Docker Desktop                                                       |

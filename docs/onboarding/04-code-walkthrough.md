@@ -121,13 +121,13 @@ security headers. Future app-wide settings (CORS for the web app) go in this fun
 ```ts
 const envSchema = z.object({
   HOST: z.string().min(1).default('127.0.0.1'),
-  PORT: z.coerce.number().int().min(1).max(65535).default(3000),
+  PORT: z.coerce.number().int().min(1).max(65535).default(4000),
   DATABASE_URL: z.url({ protocol: /^postgres(ql)?$/ }),
 });
 ```
 
-A Zod schema for the settings. Settings arrive as text, so `z.coerce.number()` turns `"3000"`
-into `3000`. `.default(...)` fills a missing value. `DATABASE_URL` has no default: without it the
+A Zod schema for the settings. Settings arrive as text, so `z.coerce.number()` turns `"4000"`
+into `4000`. `.default(...)` fills a missing value. `DATABASE_URL` has no default: without it the
 app must not start.
 
 ```ts

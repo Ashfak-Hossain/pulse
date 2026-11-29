@@ -1,7 +1,9 @@
 import { ConflictException, Inject, Injectable, NotFoundException } from '@nestjs/common';
-import type { AdminTerm, CreateTerm } from '@pulse/contracts';
+import type { AdminTerm, AdminTermList, CreateTerm } from '@pulse/contracts';
 import {
   and,
+  asc,
+  desc,
   DrizzleQueryError,
   eq,
   outboxEvent,
@@ -22,11 +24,25 @@ const termColumns = {
   status: term.status,
 };
 
-// Campus admins create terms (always as drafts) and activate them. Everything runs inside the
+// Campus admins list, create (always as drafts) and activate terms. Everything runs inside the
 // admin's campus, so another campus's term is simply not found
 @Injectable()
 export class TermService {
   constructor(@Inject(DATABASE) private readonly db: Database) {}
+
+  /** Newest start first. */
+  async list(campusId: string): Promise<AdminTermList> {
+    const items = await withCampus(this.db, campusId, (tx) =>
+      tx
+        .select(termColumns)
+        .from(term)
+        // RLS already limits rows to this campus; the filter keeps it right even without RLS
+        .where(eq(term.campusId, campusId))
+        // Same order as the public list. A campus adds about three terms a year: no paging needed
+        .orderBy(desc(term.startsOn), asc(term.id)),
+    );
+    return { items };
+  }
 
   /** A new draft term. Duplicate name in the campus → 409. */
   async create(actor: AuditActor, input: CreateTerm): Promise<AdminTerm> {

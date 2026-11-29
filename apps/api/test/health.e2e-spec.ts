@@ -1,4 +1,4 @@
-import { Body, Controller, Get, type INestApplication, Logger, Post } from '@nestjs/common';
+import { Body, Controller, Get, type INestApplication, Ip, Logger, Post } from '@nestjs/common';
 import { Test } from '@nestjs/testing';
 import request from 'supertest';
 import type { App } from 'supertest/types.js';
@@ -23,6 +23,12 @@ class EchoController {
   @Post()
   echo(@Body(new ZodValidationPipe(echoSchema)) input: z.infer<typeof echoSchema>) {
     return input;
+  }
+
+  // The caller's IP as the rate limits see it
+  @Get('ip')
+  ip(@Ip() ip: string) {
+    return { ip };
   }
 
   // Stands in for a bug or a failed dependency whose message must never reach the client
@@ -65,6 +71,24 @@ describe('API over HTTP', () => {
     const res = await request(app.getHttpServer()).get('/health').expect(200);
     expect(res.headers['content-type']).toMatch(/application\/json/);
     expect(res.body).toEqual({ status: 'ok' });
+  });
+
+  // A PWA or shared browser must never keep a copy of one user's answers for the next user
+  it('tells every response, errors too, not to be stored', async () => {
+    const ok = await request(app.getHttpServer()).get('/health').expect(200);
+    expect(ok.headers['cache-control']).toBe('no-store');
+    const crash = await request(app.getHttpServer()).get('/echo/crash').expect(500);
+    expect(crash.headers['cache-control']).toBe('no-store');
+  });
+
+  // The e2e env sets TRUST_PROXY=1, as behind Caddy: the proxy's X-Forwarded-For names the caller
+  it('takes the caller IP from one trusted proxy hop, and no further', async () => {
+    const res = await request(app.getHttpServer())
+      .get('/echo/ip')
+      .set('X-Forwarded-For', '198.51.100.7, 203.0.113.9')
+      .expect(200);
+    // The last hop was added by the trusted proxy; the earlier one is the client's own claim
+    expect(res.body).toEqual({ ip: '203.0.113.9' });
   });
 
   it('GET /health/ready answers 200 when the database answers', async () => {

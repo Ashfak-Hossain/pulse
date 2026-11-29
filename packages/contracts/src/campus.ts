@@ -11,20 +11,6 @@ export const campusSlugSchema = z
 export const campusLookupBodySchema = z.strictObject({ email: z.email().max(254).toLowerCase() });
 export type CampusLookupBody = z.infer<typeof campusLookupBodySchema>;
 
-// Query strings arrive as text. Plain decimals only: Number() would also take '', '0x10' and
-// '1e1', so blanks would become 0 and odd spellings would slip past the range check
-const decimal = /^-?\d{1,3}(?:\.\d{1,15})?$/;
-export const campusDistanceQuerySchema = z.strictObject({
-  lat: z.string().regex(decimal).pipe(z.coerce.number<string>().min(-90).max(90)),
-  lng: z.string().regex(decimal).pipe(z.coerce.number<string>().min(-180).max(180)),
-});
-export const campusDistanceSchema = z.strictObject({
-  slug: campusSlugSchema,
-  distanceMetres: z.int().min(0),
-});
-export type CampusDistanceQuery = z.infer<typeof campusDistanceQuerySchema>;
-export type CampusDistance = z.infer<typeof campusDistanceSchema>;
-
 // Route params of /campuses/:slug
 export const campusParamsSchema = z.strictObject({ slug: campusSlugSchema });
 

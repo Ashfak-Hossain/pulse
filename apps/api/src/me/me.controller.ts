@@ -3,6 +3,7 @@ import {
   createTrustedContactSchema,
   createVehicleSchema,
   meItemParamsSchema,
+  updatePreferencesSchema,
   putPreferencesSchema,
   updateMeSchema,
   updateVehicleSchema,
@@ -10,6 +11,7 @@ import {
   type CreateVehicle,
   type Me,
   type MeItemParams,
+  type UpdatePreferences,
   type Preferences,
   type PutPreferences,
   type TrustedContact,
@@ -65,6 +67,14 @@ export class MeController {
     @Body(new ZodValidationPipe(putPreferencesSchema)) body: PutPreferences,
   ): Promise<Preferences> {
     return this.me.putPreferences(user, body);
+  }
+
+  @Patch('preferences')
+  updatePreferences(
+    @CurrentUser() user: SignedInUser,
+    @Body(new ZodValidationPipe(updatePreferencesSchema)) body: UpdatePreferences,
+  ): Promise<Preferences> {
+    return this.me.updatePreferences(user, body);
   }
 
   @Roles(...RIDERS)

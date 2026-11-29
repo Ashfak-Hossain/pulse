@@ -1,5 +1,5 @@
 $kind: http-request
-description: "Your saved preferences, or 404 before the first save."
+description: "Your saved preferences, or 404 with code PREFERENCES_NOT_SET before the first save."
 url: "{{baseUrl}}/me/preferences"
 method: GET
 headers:

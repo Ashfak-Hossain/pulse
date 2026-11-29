@@ -19,6 +19,8 @@ export const termListSchema = z.strictObject({ items: z.array(termSchema) });
 
 // What campus admins see of a term: drafts included
 export const adminTermSchema = termSchema.extend({ status: termStatusSchema });
+// What GET /admin/terms answers
+export const adminTermListSchema = z.strictObject({ items: z.array(adminTermSchema) });
 
 // Route params of /admin/terms/:id/activate
 export const termParamsSchema = z.strictObject({ id: z.uuid() });
@@ -91,6 +93,7 @@ export const sectionQuerySchema = z.strictObject({
 });
 export type TermList = z.infer<typeof termListSchema>;
 export type AdminTerm = z.infer<typeof adminTermSchema>;
+export type AdminTermList = z.infer<typeof adminTermListSchema>;
 export type TermParams = z.infer<typeof termParamsSchema>;
 export type CreateTerm = z.infer<typeof createTermSchema>;
 export type SectionList = z.infer<typeof sectionListSchema>;

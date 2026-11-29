@@ -7,10 +7,10 @@ journey with different names.
 ## The whole trip on one page
 
 ```
- curl 127.0.0.1:3000/campuses/aiub
+ curl 127.0.0.1:4000/campuses/aiub
    │
    ▼
- ① main.ts             the app was started here: NestFactory.create(AppModule), listen on :3000
+ ① main.ts             the app was started here: NestFactory.create(AppModule), listen on :4000
    │
    ▼
  ② helmet              (app.setup.ts) adds security headers to every response
@@ -38,7 +38,7 @@ journey with different names.
 ### ① The app is already running: `main.ts`
 
 `pnpm --filter @pulse/api dev` ran [main.ts](../../apps/api/src/main.ts). It built the app from
-`AppModule`, which lists every feature module, and started listening on `127.0.0.1:3000`.
+`AppModule`, which lists every feature module, and started listening on `127.0.0.1:4000`.
 Nothing in `main.ts` runs per request: it runs once at startup.
 
 ### ② Security headers: `app.setup.ts`

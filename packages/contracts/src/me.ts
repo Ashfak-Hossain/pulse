@@ -89,7 +89,15 @@ export const putPreferencesSchema = z.strictObject({
   shareTextForTraining: z.boolean(),
 });
 
-// What GET and PUT /me/preferences answer: the home as its zone, never as a point
+// Body of PATCH /me/preferences: only what changes. Leaving out `home` keeps the stored home,
+// so a settings screen never has to ask for the pin again (the API never returns it)
+export const updatePreferencesSchema = putPreferencesSchema
+  // Without PUT's default: a PATCH that leaves out quietHours keeps them instead of clearing them
+  .extend({ quietHours: quietHoursSchema.nullable() })
+  .partial()
+  .refine(someField, 'Nothing to change');
+
+// What GET, PUT and PATCH /me/preferences answer: the home as its zone, never as a point
 export const preferencesSchema = putPreferencesSchema.omit({ home: true }).extend({
   homeZone: z.strictObject({ id: z.uuid(), name: z.string() }).nullable(),
   quietHours: quietHoursSchema.nullable(),
@@ -141,6 +149,7 @@ export type MeItemParams = z.infer<typeof meItemParamsSchema>;
 export type Me = z.infer<typeof meSchema>;
 export type UpdateMe = z.infer<typeof updateMeSchema>;
 export type PutPreferences = z.output<typeof putPreferencesSchema>;
+export type UpdatePreferences = z.infer<typeof updatePreferencesSchema>;
 export type Preferences = z.infer<typeof preferencesSchema>;
 export type Vehicle = z.infer<typeof vehicleSchema>;
 export type VehicleList = z.infer<typeof vehicleListSchema>;

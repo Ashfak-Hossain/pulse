@@ -24,6 +24,7 @@ export { assertRestrictedRole } from './role-check.js';
 export {
   and,
   arrayContains,
+  arrayOverlaps,
   asc,
   desc,
   DrizzleQueryError,

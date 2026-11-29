@@ -1,16 +1,15 @@
 import { BadRequestException, type INestApplication } from '@nestjs/common';
+import { ConfigService } from '@nestjs/config';
 import { ExpressAdapter } from '@nestjs/platform-express';
 import cookieParser from 'cookie-parser';
 import type { NextFunction, Request, Response } from 'express';
 import helmet from 'helmet';
+import type { Env } from './config/env.js';
 
-// App-wide HTTP setup, shared by main.ts and the e2e tests, so tests run the same app users get.
-// Things Nest can inject (like the error filter) are registered in AppModule instead
 export function configureApp(app: INestApplication): void {
-  // Standard security headers (nosniff, HSTS, no framing…) and no "X-Powered-By: Express"
   app.use(helmet());
-  // Fills request.cookies, where the auth guard finds the access token
   app.use(cookieParser());
+  app.use(noStore);
 
   // Install the same JSON parser before the sanitizer so Nest skips its duplicate.
   // Its default error mapping would expose excerpts from malformed request bodies.
@@ -18,7 +17,16 @@ export function configureApp(app: INestApplication): void {
   if (adapter instanceof ExpressAdapter) {
     adapter.useBodyParser('json', false);
     app.use(redactMalformedJson);
+
+    // Behind Caddy or the Next proxy, req.ip is the proxy unless we trust its X-Forwarded-For
+    const config = app.get<ConfigService<Env, true>>(ConfigService);
+    adapter.set('trust proxy', config.get('TRUST_PROXY', { infer: true }));
   }
+}
+
+function noStore(_request: Request, response: Response, next: NextFunction): void {
+  response.setHeader('Cache-Control', 'no-store');
+  next();
 }
 
 function redactMalformedJson(
