@@ -18,7 +18,7 @@ Status: draft for team review · Written 2026-11-01 · Scope: everything in prop
 | 06  | [Algorithms](06-algorithms.md)                          | work on matching, money, geo, forecasting or privacy maths             |
 | 07  | [Flows and state machines](07-flows-and-states.md)      | need to see a journey step by step, or a status lifecycle              |
 | 08  | [Security and privacy](08-security-and-privacy.md)      | touch sign-in, roles, personal data or uploads                         |
-| 09  | [AI and ML](09-ai-and-ml.md)                            | work on the request model, the forecast or the onboarding agent        |
+| 09  | [AI and ML](09-ai-and-ml.md)                            | AI design kept for Future (ADR 0013: no AI before the final)           |
 | 10  | [Frontend](10-frontend.md)                              | build a screen in `apps/web`                                           |
 | 11  | [Quality, operations and deploy](11-quality-and-ops.md) | write tests, change CI, or prepare a deployment                        |
 | 12  | [Roadmap](12-roadmap.md)                                | want to know what to build this week, who builds it, and the cut order |
@@ -52,8 +52,8 @@ flowchart TB
 5. **74 tables** across 10 domains, all campus-scoped tables protected by row-level security.
 6. **About 185 endpoints** with Zod contracts shared by the API and the web app.
 7. **Pure algorithm packages** (`matching`, `money`, `geo`) with property tests and brute-force oracles.
-8. **AI with fallbacks**: structured form → local request model; habit blend → LightGBM;
-   Gemini only for public timetable files. Every AI feature sits behind a flag.
+8. **No AI before the final** (ADR 0013): a map request form and the habit-blend estimate.
+   The AI design in [09](09-ai-and-ml.md) is kept for Future.
 9. **Deploy-ready for any host**: one Docker image per app, Compose for production, health checks,
    migrations as a one-shot step. The host is chosen by week 3 (see [11](11-quality-and-ops.md)).
 10. **Six weeks in three waves**: core journey → money and safety → AI, shuttles and simulator.
