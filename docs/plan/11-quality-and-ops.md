@@ -32,16 +32,16 @@ flowchart TB
   T["Tag v*"] --> J3["build images · Trivy<br/>SBOM · push to GHCR"]
 ```
 
-| Job           | Status                                     | Required for merge |
-| ------------- | ------------------------------------------ | ------------------ |
-| `quality`     | exists (S06)                               | yes                |
-| `migrations`  | exists (S09)                               | yes                |
-| `integration` | add with S10b                              | yes                |
-| `e2e-smoke`   | add with the web shell                     | yes (from week 4)  |
-| `security`    | add in week 1 (CodeQL + Dependabot config) | yes                |
-| `services`    | add with the first Python/C++ code         | when paths change  |
-| `nightly`     | add in week 5                              | no (alerts)        |
-| `release`     | add in week 4 (S54)                        | n/a                |
+| Job           | Status                             | Required for merge |
+| ------------- | ---------------------------------- | ------------------ |
+| `quality`     | exists (S06)                       | yes                |
+| `migrations`  | exists (S09)                       | yes                |
+| `integration` | add with S10b                      | yes                |
+| `e2e-smoke`   | add with the web shell             | yes (once it runs) |
+| `security`    | CodeQL + Dependabot config         | yes                |
+| `services`    | add with the first Python/C++ code | when paths change  |
+| `nightly`     | add with S67 (fault injection)     | no (alerts)        |
+| `release`     | add with S54                       | n/a                |
 
 ## 3. Configuration (environment variables)
 
@@ -132,7 +132,7 @@ sequenceDiagram
 Rollback: deploy the previous tag. Migrations are expand-then-contract (add columns first,
 remove later), so the previous version still runs on the new schema.
 
-### 4.4 Hosting options (decide by **21 Nov**, end of week 3, so the pilot can start 29 Nov)
+### 4.4 Hosting options (decide before the first deploy, S54)
 
 The host must be amd64: the PostGIS image has no arm64 build (ADR 0001), so arm64 VPS offers are
 out unless we build our own image.

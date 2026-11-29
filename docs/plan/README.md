@@ -8,21 +8,21 @@ Status: draft for team review · Written 2026-11-01 · Scope: everything in prop
 
 ## How to read it
 
-| #   | File                                                    | Read it when you…                                                      |
-| --- | ------------------------------------------------------- | ---------------------------------------------------------------------- |
-| 01  | [Product](01-product.md)                                | want to know who uses Pulse, what they can do, and what "done" means   |
-| 02  | [Architecture](02-architecture.md)                      | need the big picture: apps, modules, how parts talk, environments      |
-| 03  | [Data model](03-data-model.md)                          | write a migration or a query: **every table**, column and policy       |
-| 04  | [API](04-api.md)                                        | build or call an endpoint: every route, body, response and role        |
-| 05  | [Events and jobs](05-events-and-jobs.md)                | publish or consume a Kafka event or a RabbitMQ job                     |
-| 06  | [Algorithms](06-algorithms.md)                          | work on matching, money, geo, forecasting or privacy maths             |
-| 07  | [Flows and state machines](07-flows-and-states.md)      | need to see a journey step by step, or a status lifecycle              |
-| 08  | [Security and privacy](08-security-and-privacy.md)      | touch sign-in, roles, personal data or uploads                         |
-| 09  | [AI and ML](09-ai-and-ml.md)                            | AI design kept for Future (ADR 0013: no AI before the final)           |
-| 10  | [Frontend](10-frontend.md)                              | build a screen in `apps/web`                                           |
-| 11  | [Quality, operations and deploy](11-quality-and-ops.md) | write tests, change CI, or prepare a deployment                        |
-| 12  | [Roadmap](12-roadmap.md)                                | want to know what to build this week, who builds it, and the cut order |
-| 13  | [Decisions and risks](13-decisions-and-risks.md)        | want the open questions, ADRs to write, and risks                      |
+| #   | File                                                    | Read it when you…                                                    |
+| --- | ------------------------------------------------------- | -------------------------------------------------------------------- |
+| 01  | [Product](01-product.md)                                | want to know who uses Pulse, what they can do, and what "done" means |
+| 02  | [Architecture](02-architecture.md)                      | need the big picture: apps, modules, how parts talk, environments    |
+| 03  | [Data model](03-data-model.md)                          | write a migration or a query: **every table**, column and policy     |
+| 04  | [API](04-api.md)                                        | build or call an endpoint: every route, body, response and role      |
+| 05  | [Events and jobs](05-events-and-jobs.md)                | publish or consume a Kafka event or a RabbitMQ job                   |
+| 06  | [Algorithms](06-algorithms.md)                          | work on matching, money, geo, forecasting or privacy maths           |
+| 07  | [Flows and state machines](07-flows-and-states.md)      | need to see a journey step by step, or a status lifecycle            |
+| 08  | [Security and privacy](08-security-and-privacy.md)      | touch sign-in, roles, personal data or uploads                       |
+| 09  | [AI and ML](09-ai-and-ml.md)                            | AI design kept for Future (ADR 0013: no AI for now)                  |
+| 10  | [Frontend](10-frontend.md)                              | build a screen in `apps/web`                                         |
+| 11  | [Quality, operations and deploy](11-quality-and-ops.md) | write tests, change CI, or prepare a deployment                      |
+| 12  | [Roadmap](12-roadmap.md)                                | want to know what to build next, who builds it, and what is out      |
+| 13  | [Decisions and risks](13-decisions-and-risks.md)        | want the open questions, ADRs to write, and risks                    |
 
 New teammates: read 01, 02, then the parts of 03 and 04 for your module, then 12.
 
@@ -52,11 +52,11 @@ flowchart TB
 5. **74 tables** across 10 domains, all campus-scoped tables protected by row-level security.
 6. **About 185 endpoints** with Zod contracts shared by the API and the web app.
 7. **Pure algorithm packages** (`matching`, `money`, `geo`) with property tests and brute-force oracles.
-8. **No AI before the final** (ADR 0013): a map request form and the habit-blend estimate.
+8. **No AI for now** (ADR 0013): a map request form and the habit-blend estimate.
    The AI design in [09](09-ai-and-ml.md) is kept for Future.
 9. **Deploy-ready for any host**: one Docker image per app, Compose for production, health checks,
-   migrations as a one-shot step. The host is chosen by week 3 (see [11](11-quality-and-ops.md)).
-10. **Six weeks in three waves**: core journey → money and safety → AI, shuttles and simulator.
+   migrations as a one-shot step. The host is chosen before the first deploy (see [11](11-quality-and-ops.md)).
+10. **Three waves, no deadline**: core journey → money and safety → scale and hardening, ordered by dependency.
     Whatever date we stop on, every finished wave works end to end ([12](12-roadmap.md)).
 
 ## Where this plan changes the proposal

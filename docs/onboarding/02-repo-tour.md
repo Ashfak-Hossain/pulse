@@ -23,7 +23,7 @@ pulse/
 | ------------- | ------------------------------------------------------------------ | ---------------- |
 | `apps/api`    | The NestJS API: answers HTTP requests, reads and writes PostgreSQL | **You** + Ashfak |
 | `apps/worker` | (later) reads Kafka events, runs RabbitMQ jobs (emails, matching)  | Ashfak           |
-| `apps/web`    | (after the midterm) the Next.js web app                            | everyone         |
+| `apps/web`    | the Next.js web app (next: the web shell)                          | everyone         |
 
 Inside `apps/api`:
 
@@ -100,7 +100,7 @@ request here with test scripts and a saved example response.
 | -------------------------- | -------------------------------------------------------------------------------- |
 | `docs/architecture.md`     | The big picture: API, events (Kafka), jobs (RabbitMQ), the rules                 |
 | `docs/adr/`                | Architecture Decision Records: why we chose X over Y. Never edit an accepted one |
-| `docs/development-plan.md` | Who owns what, the 13-week plan                                                  |
+| `docs/development-plan.md` | Who owns what, the build order                                                   |
 | `docs/proposal/`           | The full project proposal (PDF)                                                  |
 | `docs/onboarding/`         | This guide                                                                       |
 

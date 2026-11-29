@@ -1,4 +1,4 @@
-# Development plan (13 weeks)
+# Development plan
 
 The full, editable plan lives in the team's shared doc. This file is the copy that
 Claude Code and new teammates read.
@@ -13,27 +13,27 @@ Claude Code and new teammates read.
 
 ## Build order
 
-| Weeks        | Core (Ashfak)                                                                                          | Team                                     |
-| ------------ | ------------------------------------------------------------------------------------------------------ | ---------------------------------------- |
-| 1–2          | Monorepo, CI, schema, Kafka, RabbitMQ, outbox                                                          | Design system, auth and onboarding       |
-| 3–4          | Matching, road distances, simulator                                                                    | Import screens and week view             |
-| 5–6          | Trip lifecycle, ride modes, forecast baseline                                                          | Ride screens, crew card, trip, chat      |
-| **End of 6** | **Gate: a simulated AIUB day runs end to end (import, request, match, confirm, ride, arrive, settle)** |                                          |
-| 7–8          | Fair split, ledger, privacy, GPS safety                                                                | Wallet, safety centre, shuttle, operator |
-| 9            | (AI moved to Future, ADR 0013)                                                                         | Admin panel, playground, analytics       |
-| 10           | Shadow matching, fault-injection suite                                                                 | End-to-end, accessibility, bug bash      |
-| 11           | Performance and security pass                                                                          | Bug bash                                 |
-| 12           | Pilot with real users and survey                                                                       | Pilot support                            |
-| 13           | Buffer, report, viva preparation                                                                       | Final report                             |
+No deadline: each stage starts once what it needs is merged. Slices and dependencies are in
+[`docs/plan/12-roadmap.md`](plan/12-roadmap.md).
 
-Hosting for the pilot is chosen before week 10.
+| Stage | Core (Ashfak)                                                                                        | Team                                  |
+| ----- | ---------------------------------------------------------------------------------------------------- | ------------------------------------- |
+| 1     | Monorepo, CI, schema, Kafka, RabbitMQ, outbox, auth                                                  | Catalog, users, campus admin          |
+| 2     | Matching, road distances                                                                             | Web shell, onboarding, import screens |
+| 3     | Matcher, trip lifecycle, realtime, deploy                                                            | Ride screens, crew card, trip, chat   |
+| ✔     | **Checkpoint: a simulated AIUB day runs end to end (import, request, match, confirm, ride, arrive)** |                                       |
+| 4     | Notifications, safety, reliability, two-factor sign-in                                               | Wallet, ledger, safety centre, admin  |
+| 5     | Simulator, replay, fault injection, GPS safety, performance and security pass                        | Shuttle, operator, e2e, accessibility |
+| 6     | Pilot with real users and survey                                                                     | Pilot support, report                 |
 
-## Weekly rhythm
+Hosting is chosen before the first deploy (S54).
 
-- **Sunday planning (30 min):** pick the week's issues on the GitHub Project board.
+## How we work
+
+- **Planning:** pick the next issues whose dependencies are merged on the GitHub Project board.
 - **Daily async stand-up:** done, next, blocked.
-- **Wednesday walkthrough (45 min):** one owner explains one part with its ADR.
-- **End-of-week demo:** on a simulated campus day.
+- **Walkthroughs (45 min):** one owner explains one part with its ADR.
+- **Demos:** after a merge, on a simulated campus day.
 
 ## Testing layers
 
