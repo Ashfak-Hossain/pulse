@@ -1,5 +1,11 @@
 import { Inject, Injectable, NotFoundException } from '@nestjs/common';
-import type { Me, Preferences, PutPreferences, UpdateMe } from '@pulse/contracts';
+import type {
+  Me,
+  Preferences,
+  PutPreferences,
+  UpdateMe,
+  UpdatePreferences,
+} from '@pulse/contracts';
 import {
   and,
   appUser,
@@ -67,9 +73,9 @@ export class MeService {
 
   async preferences(caller: Caller): Promise<Preferences> {
     return withCampus(this.db, caller.campusId, async (tx) => {
-      const found = await readPreferences(tx, caller.id);
-      if (!found) throw new NotFoundException('No preferences yet');
-      return found;
+      const stored = await readStoredPreferences(tx, caller.id);
+      if (!stored) throw preferencesNotSet();
+      return stored.preferences;
     });
   }
 
@@ -78,48 +84,87 @@ export class MeService {
    * and the zone containing its centre are stored. Writes ProfileChanged in the same transaction
    */
   async putPreferences(caller: Caller, input: PutPreferences): Promise<Preferences> {
-    const homeCell = toCell(input.home);
-    const centre = cellCenter(homeCell);
+    const { home: pin, ...settings } = input;
     return withCampus(this.db, caller.campusId, async (tx) => {
-      // Lock the user first, as update() does with its UPDATE: two writes of one user then run
-      // one after the other, so the last ProfileChanged on the compacted topic is the newest state
-      await tx
-        .select({ id: appUser.id })
-        .from(appUser)
-        .where(eq(appUser.id, caller.id))
-        .for('update');
-      // Zones should not overlap; if they do, the first by name wins, the same every time
-      const [home] = await tx
-        .select({ id: zone.id })
-        .from(zone)
-        .where(
-          sql`ST_Contains(${zone.area}, ST_SetSRID(ST_MakePoint(${centre.lng}, ${centre.lat}), 4326))`,
-        )
-        .orderBy(asc(zone.name))
-        .limit(1);
-      const values = {
-        homeCell,
-        zoneId: home?.id ?? null,
-        genderPref: input.genderPref,
-        modes: input.modes,
-        maxWaitMin: input.maxWaitMin,
-        maxDetourPct: input.maxDetourPct,
-        autopilotOn: input.autopilotOn,
-        quietStartTime: input.quietHours?.start ?? null,
-        quietEndTime: input.quietHours?.end ?? null,
-        dailyNotifyBudget: input.dailyNotifyBudget,
-        shareTextForTraining: input.shareTextForTraining,
-      };
-      await tx
-        .insert(preference)
-        .values({ userId: caller.id, campusId: caller.campusId, ...values })
-        .onConflictDoUpdate({ target: preference.userId, set: values });
-      await writeProfileChanged(tx, caller);
-      const saved = await readPreferences(tx, caller.id);
-      if (!saved) throw new Error('preferences vanished after the upsert');
-      return saved;
+      await lockUser(tx, caller.id);
+      return savePreferences(tx, caller, await homeFromPin(tx, pin), settings);
     });
   }
+
+  /**
+   * Changes only the fields sent. Without a new pin the stored home stays as it is, so the app
+   * never needs the pin back. Before the first PUT there is nothing to change: 404
+   */
+  async updatePreferences(caller: Caller, input: UpdatePreferences): Promise<Preferences> {
+    const { home: pin, ...changes } = input;
+    return withCampus(this.db, caller.campusId, async (tx) => {
+      // Locked before the read, so a save running at the same time can't be overwritten
+      await lockUser(tx, caller.id);
+      const stored = await readStoredPreferences(tx, caller.id);
+      if (!stored) throw preferencesNotSet();
+
+      const home = pin ? await homeFromPin(tx, pin) : stored.home;
+      return savePreferences(tx, caller, home, { ...stored.preferences, ...changes });
+    });
+  }
+}
+
+// What is kept of a user's home: its H3 cell and the zone holding the cell's centre
+type StoredHome = { homeCell: string; zoneId: string | null };
+
+// A code, so the app can tell "not set yet" from a wrong route or a broken proxy
+function preferencesNotSet(): NotFoundException {
+  return new NotFoundException({ message: 'No preferences yet', code: 'PREFERENCES_NOT_SET' });
+}
+
+// Lock the user first, as update() does with its UPDATE: two writes of one user then run one
+// after the other, so the last ProfileChanged on the compacted topic is the newest state
+async function lockUser(tx: Transaction, userId: string): Promise<void> {
+  await tx.select({ id: appUser.id }).from(appUser).where(eq(appUser.id, userId)).for('update');
+}
+
+async function homeFromPin(tx: Transaction, pin: PutPreferences['home']): Promise<StoredHome> {
+  const homeCell = toCell(pin);
+  const centre = cellCenter(homeCell);
+  // Zones should not overlap; if they do, the first by name wins, the same every time
+  const [zoneHit] = await tx
+    .select({ id: zone.id })
+    .from(zone)
+    .where(
+      sql`ST_Contains(${zone.area}, ST_SetSRID(ST_MakePoint(${centre.lng}, ${centre.lat}), 4326))`,
+    )
+    .orderBy(asc(zone.name))
+    .limit(1);
+  return { homeCell, zoneId: zoneHit?.id ?? null };
+}
+
+// One upsert for PUT and PATCH, then ProfileChanged, then the saved set read back
+async function savePreferences(
+  tx: Transaction,
+  caller: Caller,
+  home: StoredHome,
+  settings: Omit<PutPreferences, 'home'>,
+): Promise<Preferences> {
+  const values = {
+    ...home,
+    genderPref: settings.genderPref,
+    modes: settings.modes,
+    maxWaitMin: settings.maxWaitMin,
+    maxDetourPct: settings.maxDetourPct,
+    autopilotOn: settings.autopilotOn,
+    quietStartTime: settings.quietHours?.start ?? null,
+    quietEndTime: settings.quietHours?.end ?? null,
+    dailyNotifyBudget: settings.dailyNotifyBudget,
+    shareTextForTraining: settings.shareTextForTraining,
+  };
+  await tx
+    .insert(preference)
+    .values({ userId: caller.id, campusId: caller.campusId, ...values })
+    .onConflictDoUpdate({ target: preference.userId, set: values });
+  await writeProfileChanged(tx, caller);
+  const saved = await readStoredPreferences(tx, caller.id);
+  if (!saved) throw new Error('preferences vanished after the upsert');
+  return saved.preferences;
 }
 
 async function readMe(tx: Transaction, userId: string): Promise<Me> {
@@ -144,9 +189,15 @@ async function readMe(tx: Transaction, userId: string): Promise<Me> {
   return row;
 }
 
-async function readPreferences(tx: Transaction, userId: string): Promise<Preferences | undefined> {
+// The saved set as the API shows it, and the stored home, which the API never shows
+async function readStoredPreferences(
+  tx: Transaction,
+  userId: string,
+): Promise<{ preferences: Preferences; home: StoredHome } | undefined> {
   const [row] = await tx
     .select({
+      homeCell: preference.homeCell,
+      storedZoneId: preference.zoneId,
       zoneId: zone.id,
       zoneName: zone.name,
       genderPref: preference.genderPref,
@@ -164,17 +215,21 @@ async function readPreferences(tx: Transaction, userId: string): Promise<Prefere
     .where(eq(preference.userId, userId))
     .limit(1);
   if (!row) return undefined;
-  const { zoneId, zoneName, quietStartTime, quietEndTime, ...rest } = row;
+
+  const { homeCell, storedZoneId, zoneId, zoneName, quietStartTime, quietEndTime, ...rest } = row;
   return {
-    ...rest,
-    // The contract's enum; the column's CHECK holds the same list
-    modes: rest.modes as Preferences['modes'],
-    homeZone: zoneId && zoneName ? { id: zoneId, name: zoneName } : null,
-    // PostgreSQL answers time as HH:MM:SS; the contract speaks HH:MM
-    quietHours:
-      quietStartTime && quietEndTime
-        ? { start: quietStartTime.slice(0, 5), end: quietEndTime.slice(0, 5) }
-        : null,
+    home: { homeCell, zoneId: storedZoneId },
+    preferences: {
+      ...rest,
+      // The contract's enum; the column's CHECK holds the same list
+      modes: rest.modes as Preferences['modes'],
+      homeZone: zoneId && zoneName ? { id: zoneId, name: zoneName } : null,
+      // PostgreSQL answers time as HH:MM:SS; the contract speaks HH:MM
+      quietHours:
+        quietStartTime && quietEndTime
+          ? { start: quietStartTime.slice(0, 5), end: quietEndTime.slice(0, 5) }
+          : null,
+    },
   };
 }
 

@@ -27,9 +27,12 @@ export class AuthCookies {
 
   constructor(config: ConfigService<Env, true>) {
     const secure = config.get('NODE_ENV', { infer: true }) !== 'development';
+    // The browser only sends the refresh cookie to the path it was set for, so it must be the
+    // path the browser calls (/api/auth behind the proxy), not the path the API sees
+    const refreshPath = config.get('REFRESH_COOKIE_PATH', { infer: true });
 
     this.access = { httpOnly: true, secure, sameSite: 'lax', path: '/' };
-    this.refresh = { httpOnly: true, secure, sameSite: 'strict', path: '/auth' };
+    this.refresh = { httpOnly: true, secure, sameSite: 'strict', path: refreshPath };
   }
 
   set(res: Response, tokens: SessionTokens): void {

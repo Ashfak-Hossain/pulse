@@ -1,9 +1,9 @@
 name: Pulse local
 values:
   - key: baseUrl
-    value: 'http://127.0.0.1:3000'
+    value: 'http://127.0.0.1:4000'
   - key: appOrigin
-    value: 'http://localhost:5173'
+    value: 'http://localhost:3000'
   - key: adminToken
     value: ''
   - key: otpEmail

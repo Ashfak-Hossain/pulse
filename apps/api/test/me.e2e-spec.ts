@@ -1,6 +1,11 @@
 import { type INestApplication, Logger } from '@nestjs/common';
 import { Test } from '@nestjs/testing';
-import { meSchema, otpVerifyResultSchema, preferencesSchema } from '@pulse/contracts';
+import {
+  apiErrorSchema,
+  meSchema,
+  otpVerifyResultSchema,
+  preferencesSchema,
+} from '@pulse/contracts';
 import {
   and,
   appUser,
@@ -160,7 +165,9 @@ describe('/me and /me/preferences over HTTP', () => {
 
   it('stores the H3 cell and zone of the home pin, never the pin itself', async () => {
     const { userId, cookie } = await signIn();
-    await http().get('/me/preferences').set('Cookie', cookie).expect(404);
+    // A code, so the app can tell "not set yet" from a wrong route
+    const none = await http().get('/me/preferences').set('Cookie', cookie).expect(404);
+    expect(apiErrorSchema.parse(none.body).code).toBe('PREFERENCES_NOT_SET');
 
     const res = await http()
       .put('/me/preferences')
@@ -204,40 +211,97 @@ describe('/me and /me/preferences over HTTP', () => {
     expect(await profileEvents(userId)).toHaveLength(2);
   });
 
-  it('saving preferences waits for the user row lock, so ProfileChanged rows follow commit order', async () => {
+  it('PATCH changes only the fields sent and keeps the home without asking for the pin again', async () => {
     const { userId, cookie } = await signIn();
-    let release = (): void => undefined;
-    const held = new Promise<void>((resolve) => (release = resolve));
-    let signalLocked = (): void => undefined;
-    const locked = new Promise<void>((resolve) => (signalLocked = resolve));
-    // Hold the lock a running PATCH /me holds (its UPDATE takes NO KEY UPDATE). The preference
-    // insert's foreign key check alone does not wait for it; only the explicit row lock does
-    const other = owner.transaction(async (tx) => {
-      await tx
-        .select({ id: appUser.id })
-        .from(appUser)
-        .where(eq(appUser.id, userId))
-        .for('no key update');
-      signalLocked();
-      await held;
-    });
-    await locked;
+    const patch = (body: object) =>
+      http().patch('/me/preferences').set('Origin', origin).set('Cookie', cookie).send(body);
+    const homeCellOf = async () =>
+      (await owner.select().from(preference).where(eq(preference.userId, userId)))[0]?.homeCell;
 
-    let saved = false;
-    const put = http()
+    // There is nothing to change before the first full save
+    const early = await patch({ maxWaitMin: 15 }).expect(404);
+    expect(apiErrorSchema.parse(early.body).code).toBe('PREFERENCES_NOT_SET');
+
+    await http()
       .put('/me/preferences')
       .set('Origin', origin)
       .set('Cookie', cookie)
       .send(preferences)
-      .expect(200)
-      .then(() => (saved = true));
-    await new Promise((resolve) => setTimeout(resolve, 300));
-    expect(saved).toBe(false);
+      .expect(200);
+    const savedCell = await homeCellOf();
 
-    release();
-    await Promise.all([other, put]);
-    expect(await profileEvents(userId)).toHaveLength(1);
+    // Fields left out stay as they were, quiet hours included
+    const res = await patch({ maxWaitMin: 15 }).expect(200);
+    expect(preferencesSchema.parse(res.body)).toMatchObject({
+      maxWaitMin: 15,
+      quietHours: { start: '22:00', end: '07:00' },
+      modes: ['cng', 'bus'],
+      homeZone: { id: kurilId, name: 'Kuril' },
+    });
+    expect(await homeCellOf()).toBe(savedCell);
+
+    // null clears them
+    const cleared = await patch({ quietHours: null }).expect(200);
+    expect(preferencesSchema.parse(cleared.body).quietHours).toBeNull();
+
+    // A new pin moves the home; outside every zone means no zone
+    const moved = await patch({ home: { lat: 23.75, lng: 90.39 } }).expect(200);
+    expect(preferencesSchema.parse(moved.body)).toMatchObject({ homeZone: null, maxWaitMin: 15 });
+    expect(await homeCellOf()).toBe(latLngToCell(23.75, 90.39, 8));
+
+    await patch({}).expect(400);
+    await patch({ homeCell: '883cf13b03fffff' }).expect(400);
+    // One ProfileChanged per successful save: the PUT and three PATCHes
+    expect(await profileEvents(userId)).toHaveLength(4);
   });
+
+  it.each(['put', 'patch'] as const)(
+    'saving preferences (%s) waits for the user row lock, so ProfileChanged rows follow commit order',
+    async (method) => {
+      const { userId, cookie } = await signIn();
+      // PATCH changes a saved set, so it needs one first
+      if (method === 'patch') {
+        await http()
+          .put('/me/preferences')
+          .set('Origin', origin)
+          .set('Cookie', cookie)
+          .send(preferences)
+          .expect(200);
+      }
+      const eventsBefore = (await profileEvents(userId)).length;
+      let release = (): void => undefined;
+      const held = new Promise<void>((resolve) => (release = resolve));
+      let signalLocked = (): void => undefined;
+      const locked = new Promise<void>((resolve) => (signalLocked = resolve));
+      // Hold the lock a running PATCH /me holds (its UPDATE takes NO KEY UPDATE). The preference
+      // insert's foreign key check alone does not wait for it; only the explicit row lock does
+      const other = owner.transaction(async (tx) => {
+        await tx
+          .select({ id: appUser.id })
+          .from(appUser)
+          .where(eq(appUser.id, userId))
+          .for('no key update');
+        signalLocked();
+        await held;
+      });
+      await locked;
+
+      let saved = false;
+      const save = http()
+        [method]('/me/preferences')
+        .set('Origin', origin)
+        .set('Cookie', cookie)
+        .send(method === 'put' ? preferences : { maxWaitMin: 20 })
+        .expect(200)
+        .then(() => (saved = true));
+      await new Promise((resolve) => setTimeout(resolve, 300));
+      expect(saved).toBe(false);
+
+      release();
+      await Promise.all([other, save]);
+      expect(await profileEvents(userId)).toHaveLength(eventsBefore + 1);
+    },
+  );
 
   it('refuses a bad preference body and leaves the stored set alone', async () => {
     const { cookie } = await signIn();

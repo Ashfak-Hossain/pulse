@@ -1,0 +1,17 @@
+$kind: http-request
+description: "Every term of your campus, drafts included, newest start first. The public /campuses/:slug/terms hides drafts; this is where an admin finds a draft's id to activate it."
+url: "{{baseUrl}}/admin/terms"
+method: GET
+headers:
+  Accept: application/json
+scripts:
+  - type: afterResponse
+    code: |-
+      pm.test('status is 200', () => pm.response.to.have.status(200));
+      pm.test('lists the draft made by Create term', () => {
+        const ids = pm.response.json().items.map((term) => term.id);
+        pm.expect(ids).to.include(pm.environment.get('termId'));
+      });
+    language: text/javascript
+examples: .resources/List terms.resources/examples
+order: 11500

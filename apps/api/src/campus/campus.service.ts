@@ -1,13 +1,8 @@
 import { ConflictException, Inject, Injectable, NotFoundException } from '@nestjs/common';
-import type {
-  Campus,
-  CampusDistance,
-  CampusList,
-  CampusLookupResult,
-  CreateCampus,
-} from '@pulse/contracts';
+import type { Campus, CampusList, CampusLookupResult, CreateCampus } from '@pulse/contracts';
 import {
   arrayContains,
+  arrayOverlaps,
   asc,
   campus,
   DrizzleQueryError,
@@ -59,18 +54,6 @@ export class CampusService {
     return { campus: rows[0] ?? null };
   }
 
-  async distance(slug: string, lat: number, lng: number): Promise<CampusDistance> {
-    // geography gives metres on WGS84; MakePoint takes longitude before latitude.
-    const distance = sql<number>`round(ST_Distance(${campus.location}::geography, ST_SetSRID(ST_MakePoint(${lng}, ${lat}), 4326)::geography))::int`;
-    const [row] = await this.db
-      .select({ slug: campus.slug, distanceMetres: distance })
-      .from(campus)
-      .where(eq(campus.slug, slug))
-      .limit(1);
-    if (!row) throw new NotFoundException('Campus not found');
-    return { slug: row.slug, distanceMetres: row.distanceMetres };
-  }
-
   /** The id of the campus with this slug, for modules that scope their queries to it. 404 if none. */
   async idBySlug(slug: string): Promise<string> {
     const [row] = await this.db
@@ -92,7 +75,11 @@ export class CampusService {
     return toCampus(row);
   }
 
-  /** Stores a campus and its CampusCreated outbox row in one transaction. Duplicate slug → 409. */
+  /**
+   * Stores a campus and its CampusCreated outbox row in one transaction. Duplicate slug → 409, and
+   * an email domain another campus already owns → 409: sign-in finds the campus by domain, so two
+   * owners would lock students of both campuses out
+   */
   async create(input: CreateCampus): Promise<Campus> {
     // Made here, never taken from the request: withCampus(id) lets the insert policy pass for
     // this one row only
@@ -109,7 +96,19 @@ export class CampusService {
 
     try {
       await withCampus(this.db, id, async (tx) => {
-        // No "slug taken?" SELECT first: it races and costs a round trip; the unique index decides
+        // A column of arrays has no unique index across rows, so check by hand. Campus rows are
+        // readable by everyone, so this sees every campus even inside withCampus(id). The lock
+        // makes two campuses created at once check one after the other; creating a campus is rare
+        // and admin-only, so waiting costs nothing
+        await tx.execute(sql`select pg_advisory_xact_lock(hashtext('campus_email_domains'))`);
+        const [owned] = await tx
+          .select({ id: campus.id })
+          .from(campus)
+          .where(arrayOverlaps(campus.emailDomains, input.emailDomains))
+          .limit(1);
+        if (owned) throw new ConflictException('An email domain already belongs to another campus');
+
+        // Unlike domains, slug has a unique index, so no "slug taken?" SELECT first: it would race
         await tx.insert(campus).values({
           id,
           name: input.name,
