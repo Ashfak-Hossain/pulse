@@ -9,7 +9,8 @@ const envSchema = z
     // No default: a deploy that forgets it must not boot as development and log sign-in codes
     NODE_ENV: z.enum(['development', 'test', 'production']),
     HOST: z.string().min(1).default('127.0.0.1'),
-    PORT: z.coerce.number().int().min(1).max(65535).default(3000),
+    // 3000 belongs to the Next.js web app, which proxies /api to this port
+    PORT: z.coerce.number().int().min(1).max(65535).default(4000),
     // The app role (pulse_app), never the owner: row-level security only limits pulse_app
     DATABASE_URL: z.url({ protocol: /^postgres(ql)?$/ }),
     // Stand-in for the platform_admin role until that role exists. Unset = admin routes answer 401
@@ -27,17 +28,34 @@ const envSchema = z
         (value) => URL.canParse(value) && new URL(value).origin === value,
         'must be scheme://host[:port] only',
       ),
+    // Path of the refresh cookie as the browser calls it: /api/auth behind the web app's proxy.
+    // Unset means /auth, for direct callers (Postman on this port, the e2e tests)
+    REFRESH_COOKIE_PATH: z
+      .string()
+      .regex(/^(\/[a-z0-9-]+)+$/, 'must look like /auth or /api/auth')
+      .optional(),
+    // How many proxies in front of the API to believe about the caller's IP (X-Forwarded-For):
+    // 0 = none, 1 = Caddy or the Next proxy, 2 = both, loopback = a proxy on this host. Trusting
+    // more hops than really exist lets a client pick its own IP and dodge the per-IP limits
+    TRUST_PROXY: z.union([z.literal('loopback'), z.coerce.number().int().min(0).max(2)]).default(0),
   })
   // One secret per job: a leaked pepper (it keys hashes stored in the database) must not sign tokens
   .refine((env) => env.JWT_SECRET !== env.OTP_PEPPER, {
     path: ['JWT_SECRET'],
     message: 'must differ from OTP_PEPPER',
   })
+  // Production always sits behind Caddy, whose path the browser sees; the /auth default would
+  // quietly break refresh there
+  .refine((env) => env.NODE_ENV !== 'production' || env.REFRESH_COOKIE_PATH !== undefined, {
+    path: ['REFRESH_COOKIE_PATH'],
+    message: 'must be set in production (/api/auth behind Caddy)',
+  })
   // Codes only go to the log until the email mailer lands: never in production
   .refine((env) => env.NODE_ENV !== 'production', {
     path: ['NODE_ENV'],
     message: 'production needs the email OTP mailer; codes only go to the log today',
-  });
+  })
+  .transform((env) => ({ ...env, REFRESH_COOKIE_PATH: env.REFRESH_COOKIE_PATH ?? '/auth' }));
 
 export type Env = z.infer<typeof envSchema>;
 

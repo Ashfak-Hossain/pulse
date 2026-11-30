@@ -1,6 +1,6 @@
 import type { INestApplication } from '@nestjs/common';
 import { Test } from '@nestjs/testing';
-import { adminTermSchema, otpVerifyResultSchema } from '@pulse/contracts';
+import { adminTermListSchema, adminTermSchema, otpVerifyResultSchema } from '@pulse/contracts';
 import {
   and,
   appUser,
@@ -207,6 +207,19 @@ describe('Creating and activating terms over HTTP', () => {
       .from(term)
       .where(and(eq(term.campusId, campusA), eq(term.status, 'active')));
     expect(active).toHaveLength(1);
+  });
+
+  // Without this an admin who lost a draft's id could never activate it
+  it('lists every term of the admin’s own campus, drafts included', async () => {
+    const draft = await createTerm();
+    const list = async (cookie: string) =>
+      adminTermListSchema.parse(
+        (await http().get('/admin/terms').set('Cookie', cookie).expect(200)).body,
+      ).items;
+
+    expect(await list(as.adminA)).toContainEqual(draft);
+    expect((await list(as.adminB)).map((t) => t.id)).not.toContain(draft.id);
+    await http().get('/admin/terms').set('Cookie', as.studentA).expect(403);
   });
 
   it('answers 404 for another campus’s term', async () => {

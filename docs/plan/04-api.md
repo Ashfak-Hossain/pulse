@@ -46,7 +46,9 @@ staff (and operators acting as riders) · `member` = must belong to the trip/cre
 | DELETE | `/auth/sessions/:id` | any    | → 204                                                               |                              | Own sessions only                                                                                                       |
 
 Cookies: `pulse_at` (httpOnly, Secure, SameSite=Lax, path `/`, 15 min); `pulse_rt` (httpOnly,
-Secure, SameSite=Strict, path `/api/auth`, 30 days). The JWT holds `sub`, `campusId`, `role`,
+Secure, SameSite=Strict, path `REFRESH_COOKIE_PATH`, 30 days). That path is the one the browser
+calls: `/api/auth` behind the proxy, `/auth` (the default) for direct callers such as Postman.
+The API also sets `trust proxy` from `TRUST_PROXY`, so per-IP limits see the real caller. The JWT holds `sub`, `campusId`, `role`,
 `sid` (session id), signed HS256 with `JWT_SECRET` (rotated via `kid`).
 
 ## 4. Campus (public + admin)
@@ -69,6 +71,7 @@ Secure, SameSite=Strict, path `/api/auth`, 30 days). The JWT holds `sub`, `campu
 | POST   | `/admin/meeting-points`              | cadmin | `{name, kind, location, zoneId?}` → 201                                  |                  |
 | PATCH  | `/admin/meeting-points/:id` · DELETE | cadmin |                                                                          |                  |
 | GET    | `/terms` · `/terms/active`           | any    | → `Term[]` / `Term`                                                      |                  |
+| GET    | `/admin/terms`                       | cadmin | → `{items: AdminTerm[]}` (drafts included, newest start first)           |                  |
 | POST   | `/admin/terms`                       | cadmin | `{name, startsOn, endsOn}` → 201                                         |                  |
 | POST   | `/admin/terms/:id/activate`          | cadmin | → 200 (previous active term archived)                                    | `TermActivated`  |
 
@@ -81,6 +84,7 @@ Secure, SameSite=Strict, path `/api/auth`, 30 days). The JWT holds `sub`, `campu
 | PUT    | `/me/photo`                                         | any    | `{fileId}` (uploaded via `/files`) → `Me`                                                                                                                                                                                       |                     |
 | GET    | `/me/preferences`                                   | any    | → `Preferences`                                                                                                                                                                                                                 |                     |
 | PUT    | `/me/preferences`                                   | any    | `{home: {lat,lng}, genderPref, modes, maxWaitMin, maxDetourPct, autopilotOn, quietHours?, dailyNotifyBudget, shareTextForTraining}` → `Preferences`. The server turns the pin into an H3 cell and **discards the exact point**. | `ProfileChanged`    |
+| PATCH  | `/me/preferences`                                   | any    | any subset of the PUT fields; no `home` keeps the stored home → `Preferences` (404 `PREFERENCES_NOT_SET` before the first PUT)                                                                                                  | `ProfileChanged`    |
 | GET    | `/me/vehicles` · GET · PATCH · DELETE `/:id` · POST | rider  | `{type, seats, plate, color}`                                                                                                                                                                                                   |                     |
 | GET    | `/me/trusted-contacts` · POST · DELETE `/:id`       | rider  | `{name, phone, relation}`; max 3                                                                                                                                                                                                |                     |
 | GET    | `/me/reliability`                                   | rider  | → `{score, shows, noShows, lateCount}` (only the user sees it)                                                                                                                                                                  |                     |

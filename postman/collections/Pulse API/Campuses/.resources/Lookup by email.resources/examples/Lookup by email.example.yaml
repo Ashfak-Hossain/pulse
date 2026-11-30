@@ -4,7 +4,7 @@ request:
   url: '{{baseUrl}}/campuses/lookup'
   headers:
     Content-Type: application/json
-    Origin: http://localhost:5173
+    Origin: http://localhost:3000
   body:
     type: json
     content: |-

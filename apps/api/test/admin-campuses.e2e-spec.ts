@@ -159,7 +159,9 @@ describe('POST /admin/campuses, against a real database', () => {
 
   it('two requests for one slug at once: one 201, one 409, one outbox row', async () => {
     const body = newCampus('race');
-    const [a, b] = await Promise.all([post(body), post({ ...body, name: 'Other name' })]);
+    // Its own domain, so only the slug clashes (a shared domain is refused by its own check)
+    const twin = { ...body, name: 'Other name', emailDomains: [`race-twin-${run}.pulse.test`] };
+    const [a, b] = await Promise.all([post(body), post(twin)]);
 
     expect([a.status, b.status].sort()).toEqual([201, 409]);
     const conflict = a.status === 409 ? a : b;
@@ -171,6 +173,32 @@ describe('POST /admin/campuses, against a real database', () => {
     });
     expect(await campusesWithSlug(body.slug)).toHaveLength(1);
     expect(await outboxRowsForSlug(body.slug)).toHaveLength(1);
+  });
+
+  // Sign-in finds the campus by email domain; two owners would lock both campuses out
+  it('answers 409 when another campus already owns an email domain, and writes nothing', async () => {
+    const first = newCampus('domain-a');
+    await post(first).expect(201);
+    const second = {
+      ...newCampus('domain-b'),
+      emailDomains: [`fresh-${run}.pulse.test`, ...first.emailDomains],
+    };
+
+    const res = await post(second).expect(409);
+    expect(apiErrorSchema.parse(res.body).message).toBe(
+      'An email domain already belongs to another campus',
+    );
+    expect(await campusesWithSlug(second.slug)).toHaveLength(0);
+    expect(await outboxRowsForSlug(second.slug)).toHaveLength(0);
+  });
+
+  it('two campuses with one new email domain at once: one 201, one 409', async () => {
+    const domain = `shared-${run}.pulse.test`;
+    const a = { ...newCampus('shared-a'), emailDomains: [domain] };
+    const b = { ...newCampus('shared-b'), emailDomains: [domain] };
+
+    const statuses = (await Promise.all([post(a), post(b)])).map((res) => res.status);
+    expect(statuses.sort()).toEqual([201, 409]);
   });
 
   it('rolls the campus back when the outbox insert fails', async () => {

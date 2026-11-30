@@ -51,7 +51,7 @@ not need to change them.
 
 ## Your first week
 
-1. **Day 1:** pages 1–2. Done when `curl 127.0.0.1:3000/campuses` shows AIUB on your laptop.
+1. **Day 1:** pages 1–2. Done when `curl 127.0.0.1:4000/campuses` shows AIUB on your laptop.
 2. **Day 2:** pages 3–4. Open each file next to the page and read it line by line.
 3. **Day 3:** pages 5–8. Pick your first task from the GitHub issues labelled
    `good first issue`.
@@ -60,12 +60,12 @@ not need to change them.
 The first four tasks copied the campus endpoint (`apps/api/src/campus/`) and are merged. Read
 them as more worked examples:
 
-| Who      | Task                                                                         | PR       |
-| -------- | ---------------------------------------------------------------------------- | -------- |
-| Member 3 | `POST /campuses/lookup`: which campus an email address belongs to            | #26      |
-| Member 3 | `GET /campuses/:slug/distance?lat=&lng=`: how far a point is from campus     | #27      |
-| Member 2 | `POST /fares/split-preview`: split a fare between riders with `@pulse/money` | #28      |
-| Member 2 | A `course` table and `GET /campuses/:slug/courses`                           | #29, #30 |
+| Who      | Task                                                                                                          | PR       |
+| -------- | ------------------------------------------------------------------------------------------------------------- | -------- |
+| Member 3 | `POST /campuses/lookup`: which campus an email address belongs to                                             | #26      |
+| Member 3 | `GET /campuses/:slug/distance?lat=&lng=`: how far a point is from campus (removed later: the app computes it) | #27      |
+| Member 2 | `POST /fares/split-preview`: split a fare between riders with `@pulse/money`                                  | #28      |
+| Member 2 | A `course` table and `GET /campuses/:slug/courses`                                                            | #29, #30 |
 
 ## When you are stuck
 

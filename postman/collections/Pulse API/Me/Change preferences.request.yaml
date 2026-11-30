@@ -1,0 +1,26 @@
+$kind: http-request
+description: "Changes only the fields you send. Without a new home pin the stored home stays, so a settings screen never has to ask for the pin again. 404 with code PREFERENCES_NOT_SET before the first Save preferences. Writes a ProfileChanged outbox row."
+url: "{{baseUrl}}/me/preferences"
+method: PATCH
+headers:
+  Accept: application/json
+  Content-Type: application/json
+  Origin: "{{appOrigin}}"
+body:
+  type: json
+  content: |-
+    {"maxWaitMin": 15, "quietHours": null}
+scripts:
+  - type: afterResponse
+    code: |-
+      pm.test('status is 200 (404: run Save preferences first)', () => pm.response.to.have.status(200));
+      pm.test('changed what was sent and kept the home zone', () => {
+        const body = pm.response.json();
+        pm.expect(body.maxWaitMin).to.equal(15);
+        pm.expect(body.quietHours).to.equal(null);
+        pm.expect(body.homeZone, 'home kept without the pin').to.not.equal(null);
+        pm.expect(body.modes).to.eql(['cng', 'bus']);
+      });
+    language: text/javascript
+examples: .resources/Change preferences.resources/examples
+order: 4500

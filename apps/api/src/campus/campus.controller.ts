@@ -1,11 +1,8 @@
-import { Body, Controller, Get, HttpCode, Param, Post, Query } from '@nestjs/common';
+import { Body, Controller, Get, HttpCode, Param, Post } from '@nestjs/common';
 import {
   campusLookupBodySchema,
   type CampusLookupBody,
   type CampusLookupResult,
-  campusDistanceQuerySchema,
-  type CampusDistanceQuery,
-  type CampusDistance,
   type Campus,
   type CampusList,
   type CampusParams,
@@ -34,14 +31,6 @@ export class CampusController {
     @Body(new ZodValidationPipe(campusLookupBodySchema)) body: CampusLookupBody,
   ): Promise<CampusLookupResult> {
     return this.campuses.lookup(body.email);
-  }
-
-  @Get(':slug/distance')
-  distance(
-    @Param(new ZodValidationPipe(campusParamsSchema)) params: CampusParams,
-    @Query(new ZodValidationPipe(campusDistanceQuerySchema)) query: CampusDistanceQuery,
-  ): Promise<CampusDistance> {
-    return this.campuses.distance(params.slug, query.lat, query.lng);
   }
 
   // The pipe answers 400 for a malformed slug before the database is asked

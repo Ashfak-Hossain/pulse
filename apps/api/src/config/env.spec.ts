@@ -11,7 +11,7 @@ const required = {
   REDIS_URL: redisUrl,
   OTP_PEPPER: pepper,
   JWT_SECRET: jwtSecret,
-  APP_ORIGIN: 'http://localhost:5173',
+  APP_ORIGIN: 'http://localhost:3000',
 };
 
 describe('validateEnv', () => {
@@ -19,7 +19,10 @@ describe('validateEnv', () => {
     expect(validateEnv(required)).toEqual({
       ...required,
       HOST: '127.0.0.1',
-      PORT: 3000,
+      // 3000 is the Next.js web app's port
+      PORT: 4000,
+      REFRESH_COOKIE_PATH: '/auth',
+      TRUST_PROXY: 0,
     });
   });
 
@@ -106,6 +109,42 @@ describe('validateEnv', () => {
       expect(() => validateEnv({ ...required, APP_ORIGIN: value })).toThrow(/APP_ORIGIN/);
     },
   );
+
+  // Behind the web app's /api proxy the browser sees /api/auth/..., so the refresh cookie must say so
+  it('accepts a nested REFRESH_COOKIE_PATH', () => {
+    expect(validateEnv({ ...required, REFRESH_COOKIE_PATH: '/api/auth' }).REFRESH_COOKIE_PATH).toBe(
+      '/api/auth',
+    );
+  });
+
+  it.each(['auth', '/api/auth/', '/', '/api auth'])('rejects REFRESH_COOKIE_PATH=%s', (value) => {
+    expect(() => validateEnv({ ...required, REFRESH_COOKIE_PATH: value })).toThrow(
+      /REFRESH_COOKIE_PATH/,
+    );
+  });
+
+  it.each([
+    ['1', 1],
+    ['2', 2],
+    ['loopback', 'loopback'],
+  ])('accepts TRUST_PROXY=%s', (value, parsed) => {
+    expect(validateEnv({ ...required, TRUST_PROXY: value }).TRUST_PROXY).toBe(parsed);
+  });
+
+  // `true` trusts every X-Forwarded-For hop, so any client could pick its own IP and dodge the
+  // per-IP sign-in limits
+  it.each(['true', '-1', '3', 'uniquelocal', '10.0.0.0/8'])('rejects TRUST_PROXY=%s', (value) => {
+    expect(() => validateEnv({ ...required, TRUST_PROXY: value })).toThrow(/TRUST_PROXY/);
+  });
+
+  it('wants REFRESH_COOKIE_PATH set in production, where the browser goes through Caddy', () => {
+    const production = { ...required, NODE_ENV: 'production' };
+    expect(() => validateEnv(production)).toThrow(/REFRESH_COOKIE_PATH/);
+    // Still refused for the missing mailer, but no longer for the cookie path
+    expect(() => validateEnv({ ...production, REFRESH_COOKIE_PATH: '/api/auth' })).not.toThrow(
+      /REFRESH_COOKIE_PATH/,
+    );
+  });
 
   // Anyone who knows the JWT secret can sign in as anyone: same strength rule as the pepper
   it('rejects a JWT_SECRET equal to OTP_PEPPER', () => {
