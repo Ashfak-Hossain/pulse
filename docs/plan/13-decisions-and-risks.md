@@ -25,7 +25,7 @@ that depends on it. Each ❓ becomes an ADR with `/new-adr` when agreed.
 | D27 | Bot check               | Cloudflare Turnstile behind flag `auth.turnstile`                                                                                                                                                                                                 | S28       | ❓                      |
 | D28 | Map tiles               | MapLibre GL + OpenFreeMap (free, no key)                                                                                                                                                                                                          | S40       | ❓                      |
 | D29 | Frontend stack          | Next.js + Tailwind + shadcn/ui + TanStack Query (chosen 2026-11-01)                                                                                                                                                                               | S40       | ✅                      |
-| D30 | Hosting                 | Decide by 21 Nov; recommendation: one 4–8 GB VPS with Compose + Caddy ([11](11-quality-and-ops.md) §4.4)                                                                                                                                          | S54       | ❓                      |
+| D30 | Hosting                 | Decide before S54; recommendation: one 4–8 GB VPS with Compose + Caddy ([11](11-quality-and-ops.md) §4.4)                                                                                                                                         | S54       | ❓                      |
 | D31 | Home location precision | H3 resolution 8 (~0.7 km² cells); exact pin discarded on save                                                                                                                                                                                     | S35       | ❓                      |
 | D32 | Money ledger shape      | One account per (crew, member); signed postings; deferred zero-sum constraint trigger; fare claims before postings                                                                                                                                | S47       | ❓                      |
 
@@ -33,7 +33,7 @@ that depends on it. Each ❓ becomes an ADR with `/new-adr` when agreed.
 
 | #   | Question                                                                                                                           | Why it matters                                                         |
 | --- | ---------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------- |
-| Q1  | Exact midterm date and final date?                                                                                                 | Fixes the gate and the pilot window                                    |
+| Q1  | ✅ No deadline (2026-11-30): slices go in dependency order and the pilot starts after the checkpoint                               | Removes date pressure from design choices                              |
 | Q2  | ✅ XLSX. Not committed: each member keeps it in a git-ignored `fixtures/private/`; CI uses a synthetic workbook in the same layout | S31                                                                    |
 | Q3  | Golden grade reports must be **synthetic** (same layout, invented names, IDs and grades). Who builds two or three of them?         | Real grade reports can never be committed (rule 9 and the public repo) |
 | Q4  | Is Cloudflare Turnstile acceptable (free, needs a Cloudflare account), or skip the bot check for the pilot?                        | D27                                                                    |
@@ -44,9 +44,9 @@ that depends on it. Each ❓ becomes an ADR with `/new-adr` when agreed.
 
 | Risk                                                     | Likelihood | Impact    | Mitigation                                                                                                     |
 | -------------------------------------------------------- | ---------- | --------- | -------------------------------------------------------------------------------------------------------------- |
-| Full scope does not fit six weeks                        | High       | High      | Waves, gate on 28 Nov, explicit cut order ([12](12-roadmap.md) §4)                                             |
+| Full scope is large                                      | High       | Medium    | Waves ordered by dependency; a checkpoint on staging before real users ([12](12-roadmap.md))                   |
 | 8 GB laptops can't run the full stack plus the IDE       | High       | Medium    | Compose profiles; native Kafka image; run web against a shared staging API when needed                         |
-| Grade-report layout differs between students             | Medium     | High      | ≥ 20 volunteer tests in week 3; search fallback; clear "unmatched" reasons                                     |
+| Grade-report layout differs between students             | Medium     | High      | ≥ 20 volunteer tests before S49; search fallback; clear "unmatched" reasons                                    |
 | Not enough pilot users                                   | Medium     | High      | Survey doubles as recruitment; class announcements; route waitlists; start with friend groups on shared routes |
 | Lab access delays model training                         | Medium     | Medium    | The structured form ships first (ADR 0012); the dataset can be generated on a laptop                           |
 | Gemini free-tier limits or policy change                 | Medium     | Low       | Feature flag; hand-written adapter fallback; prefetch 1; rate limiter                                          |

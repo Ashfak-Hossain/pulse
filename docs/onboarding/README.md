@@ -10,8 +10,8 @@ Students at AIUB leave campus at different times, and many go the same way. Puls
 student's class timetable, sees who leaves at the same time towards the same area, groups them
 into a shared ride, and splits the fare fairly to the paisa.
 
-For the midterm we build the **backend only**: the API that stores campuses, students and trips,
-and the background services around it. The web app (Next.js) comes after the midterm.
+The backend came first: the API that stores campuses, students and trips,
+and the background services around it. The web app (Next.js) comes next.
 
 ## The picture
 

@@ -245,12 +245,12 @@ provider: the gateway refuses at the type level and at runtime. Details in [09](
 
 ## 11. Environments
 
-| Environment   | Where                          | What runs                                                              | Data                    |
-| ------------- | ------------------------------ | ---------------------------------------------------------------------- | ----------------------- |
-| Local         | Each 8 GB laptop               | `pnpm infra:up` (core + events + queue), `pnpm dev` for api/web/worker | Seed + simulator        |
-| Test          | Vitest + Testcontainers        | Fresh PostGIS, Kafka, RabbitMQ, Redis per suite                        | Fixtures                |
-| CI            | GitHub Actions                 | quality, migrations, integration, e2e, security jobs                   | Fixtures                |
-| Staging/pilot | Chosen host (decide by week 3) | Full stack from `infra/compose/compose.prod.yaml`, HTTPS               | Real pilot users (AIUB) |
+| Environment   | Where                            | What runs                                                              | Data                    |
+| ------------- | -------------------------------- | ---------------------------------------------------------------------- | ----------------------- |
+| Local         | Each 8 GB laptop                 | `pnpm infra:up` (core + events + queue), `pnpm dev` for api/web/worker | Seed + simulator        |
+| Test          | Vitest + Testcontainers          | Fresh PostGIS, Kafka, RabbitMQ, Redis per suite                        | Fixtures                |
+| CI            | GitHub Actions                   | quality, migrations, integration, e2e, security jobs                   | Fixtures                |
+| Staging/pilot | Chosen host (decided before S54) | Full stack from `infra/compose/compose.prod.yaml`, HTTPS               | Real pilot users (AIUB) |
 
 Memory budget for the production host, measured targets: PostgreSQL 512 MB, Kafka 768 MB,
 RabbitMQ 256 MB, Redis 64 MB, API 256 MB, worker 384 MB, web 256 MB, Caddy 32 MB, forecast

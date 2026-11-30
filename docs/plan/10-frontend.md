@@ -1,6 +1,6 @@
 # 10 · Frontend (`apps/web`)
 
-Starts after the midterm (week 3). Owners: **M2** (identity, money, admin, operator), **M3**
+Starts with the web shell (S40). Owners: **M2** (identity, money, admin, operator), **M3**
 (routine, rides, trips, notifications, tests).
 
 ## 1. Stack
