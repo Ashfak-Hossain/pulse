@@ -33,6 +33,7 @@ export {
   ilike,
   inArray,
   isNull,
+  ne,
   or,
   sql,
   type SQL,

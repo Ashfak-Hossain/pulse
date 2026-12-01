@@ -357,9 +357,10 @@ export const appUser = pgTable(
       .references(() => campus.id),
     email: text('email').notNull(),
     role: text('role', {
-      // No platform_admin yet: that role works across campuses, but RLS locks this row to one.
-      // The admin slice adds that path
-      enum: ['student', 'faculty', 'staff', 'operator', 'campus_admin'],
+      // A platform_admin still has a home campus. Actions on another campus name that campus in
+      // withCampus; no policy reads across campuses. The app changes roles only through
+      // set_user_role() (migration 0026), never with a plain UPDATE
+      enum: ['student', 'faculty', 'staff', 'operator', 'campus_admin', 'platform_admin'],
     })
       .notNull()
       .default('student'),
@@ -405,7 +406,7 @@ export const appUser = pgTable(
     check('app_user_email_lowercase', sql`${table.email} = lower(${table.email})`),
     check(
       'app_user_role_valid',
-      sql`${table.role} in ('student', 'faculty', 'staff', 'operator', 'campus_admin')`,
+      sql`${table.role} in ('student', 'faculty', 'staff', 'operator', 'campus_admin', 'platform_admin')`,
     ),
     check(
       'app_user_status_valid',
@@ -499,7 +500,7 @@ export const authSession = pgTable(
     rotatedAt: timestamp('rotated_at', { withTimezone: true }),
     revokedAt: timestamp('revoked_at', { withTimezone: true }),
     revokeReason: text('revoke_reason', {
-      enum: ['sign_out', 'sign_out_all', 'reuse_detected', 'suspended', 'deleted'],
+      enum: ['sign_out', 'sign_out_all', 'reuse_detected', 'suspended', 'deleted', 'role_changed'],
     }),
     userAgent: text('user_agent'),
     ipHash: text('ip_hash').notNull(),
@@ -525,7 +526,7 @@ export const authSession = pgTable(
     check('auth_session_user_agent_length', sql`char_length(${table.userAgent}) <= 200`),
     check(
       'auth_session_revoke_reason_valid',
-      sql`${table.revokeReason} in ('sign_out', 'sign_out_all', 'reuse_detected', 'suspended', 'deleted')`,
+      sql`${table.revokeReason} in ('sign_out', 'sign_out_all', 'reuse_detected', 'suspended', 'deleted', 'role_changed')`,
     ),
     check(
       'auth_session_revoked_with_reason',
@@ -671,7 +672,11 @@ export const auditLog = pgTable(
     campusId: uuid('campus_id')
       .notNull()
       .references(() => campus.id),
-    actorId: uuid('actor_id').notNull(),
+    // Any user, not only one of this campus: a platform admin acting on another campus is the
+    // actor of that campus's row, so its admins see who changed their setup
+    actorId: uuid('actor_id')
+      .notNull()
+      .references(() => appUser.id),
     // e.g. gate.create, term.activate
     action: text('action').notNull(),
     entity: text('entity').notNull(),
@@ -683,12 +688,6 @@ export const auditLog = pgTable(
     at: timestamp('at', { withTimezone: true }).notNull().defaultNow(),
   },
   (table) => [
-    // The actor must belong to the row's campus
-    foreignKey({
-      name: 'audit_log_actor_campus_fk',
-      columns: [table.actorId, table.campusId],
-      foreignColumns: [appUser.id, appUser.campusId],
-    }),
     // The admin list, newest first; also covers the campus foreign key
     index('audit_log_campus_at_idx').on(table.campusId, table.at.desc()),
     index('audit_log_actor_campus_idx').on(table.actorId, table.campusId),
