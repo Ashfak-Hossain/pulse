@@ -1,0 +1,14 @@
+$kind: http-request
+description: Takes the role away from the admin appointed above (back to student), ends their sessions and writes an audit row and ProfileChanged. 404 when they are not an admin of this campus; 409 LAST_PLATFORM_ADMIN for the last platform admin of Pulse.
+url: "{{baseUrl}}/admin/campuses/{{newCampusId}}/admins/{{appointedAdminId}}"
+method: DELETE
+headers:
+  Origin: "{{appOrigin}}"
+scripts:
+  - type: afterResponse
+    code: |-
+      pm.test('status is 204', () => pm.response.to.have.status(204));
+      pm.test('has no body', () => pm.expect(pm.response.text()).to.equal(''));
+    language: text/javascript
+examples: .resources/Revoke admin.resources/examples
+order: 6000

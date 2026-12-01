@@ -182,8 +182,11 @@ describe('campus gates, zones, meeting points and the audit log', () => {
     expect(await inA((tx) => tx.delete(meetingPoint))).toBe('42501');
   });
 
-  it('refuses an audit row whose actor is in another campus, or with a bad shape', async () => {
-    expect(await pgErrorCode(owner.insert(auditLog).values(audit(b.id, actorA.id)))).toBe('23503');
+  // The actor may belong to another campus (a platform admin acting there), but must exist
+  it('refuses an audit row whose actor does not exist, or with a bad shape', async () => {
+    expect(await pgErrorCode(owner.insert(auditLog).values(audit(a.id, randomUUID())))).toBe(
+      '23503',
+    );
     const base = audit(a.id, actorA.id);
     for (const row of [
       { ...base, action: 'create' },

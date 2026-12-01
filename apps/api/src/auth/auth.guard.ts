@@ -8,7 +8,7 @@ import {
   UnauthorizedException,
 } from '@nestjs/common';
 import { Reflector } from '@nestjs/core';
-import type { AuthUser } from '@pulse/contracts';
+import { adminRoleSchema, type AuthUser } from '@pulse/contracts';
 import type { Request } from 'express';
 import { readAuthCookies } from './auth-cookies.js';
 import { SessionService, type SignedInUser } from './session.service.js';
@@ -24,6 +24,9 @@ export const Public = () => SetMetadata(PUBLIC, true);
 
 /** Only these roles may call the route (signing in is implied). */
 export const Roles = (...roles: AuthUser['role'][]) => SetMetadata(ROLES, roles);
+
+/** Who may run a campus's setup. A platform admin may too, on their own campus (the session's). */
+export const CAMPUS_ADMINS = adminRoleSchema.options;
 
 /** The signed-in user the guard attached to this request. Not for @Public() routes. */
 export const CurrentUser = createParamDecorator(

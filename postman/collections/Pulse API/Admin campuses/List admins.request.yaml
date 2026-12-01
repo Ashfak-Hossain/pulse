@@ -1,0 +1,18 @@
+$kind: http-request
+description: The campus's admins of both kinds, platform admins first, then by email. Students never appear; emails are shown because only platform admins can call this.
+url: "{{baseUrl}}/admin/campuses/{{newCampusId}}/admins"
+method: GET
+headers:
+  Accept: application/json
+scripts:
+  - type: afterResponse
+    code: |-
+      pm.test('status is 200', () => pm.response.to.have.status(200));
+      pm.test('lists the admin just appointed', () => {
+        const { items } = pm.response.json();
+        pm.expect(items.map((admin) => admin.id)).to.include(pm.environment.get('appointedAdminId'));
+        pm.expect(items.every((admin) => ['campus_admin', 'platform_admin'].includes(admin.role))).to.equal(true);
+      });
+    language: text/javascript
+examples: .resources/List admins.resources/examples
+order: 5000

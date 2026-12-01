@@ -57,9 +57,13 @@ describe('responses', () => {
     expect(
       otpVerifyResultSchema.safeParse({ user: { ...user, codeHash: 'x' }, isNew: true }).success,
     ).toBe(false);
-    for (const role of ['root', 'platform_admin'])
-      expect(
-        otpVerifyResultSchema.safeParse({ user: { ...user, role }, isNew: true }).success,
-      ).toBe(false);
+    // platform_admin exists since S82; a role nobody defined is still refused
+    expect(
+      otpVerifyResultSchema.safeParse({ user: { ...user, role: 'root' }, isNew: true }).success,
+    ).toBe(false);
+    expect(
+      otpVerifyResultSchema.safeParse({ user: { ...user, role: 'platform_admin' }, isNew: true })
+        .success,
+    ).toBe(true);
   });
 });

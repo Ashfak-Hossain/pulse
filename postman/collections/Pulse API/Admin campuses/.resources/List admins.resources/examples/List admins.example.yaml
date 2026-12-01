@@ -1,0 +1,27 @@
+$kind: http-example
+request:
+  url: "{{baseUrl}}/admin/campuses/0b6f3c1e-8a52-4d6e-9f1a-2c7d5e4b3a90/admins"
+  method: GET
+  headers:
+    Accept: application/json
+response:
+  statusCode: 200
+  statusText: OK
+  headers:
+    content-type: application/json; charset=utf-8
+  body:
+    type: json
+    content: |-
+      {
+        "items": [
+          {
+            "id": "019a2b3c-4d5e-7f60-8a9b-0c1d2e3f4a5b",
+            "email": "admin-mhi2k9q4@demo-mhi2k3x1.pulse.test",
+            "role": "campus_admin",
+            "status": "pending_profile",
+            "firstName": null,
+            "lastName": null
+          }
+        ]
+      }
+order: 1000

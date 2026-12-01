@@ -10,6 +10,7 @@
     "dev": "turbo run dev",
     "format": "prettier --write .",
     "format:check": "prettier --check .",
+    "admin:grant": "pnpm --filter \"@pulse/api...\" build && pnpm --filter @pulse/api admin:grant",
     "infra:up": "docker compose -f infra/compose/compose.yaml --profile core --profile events --profile queue up -d --wait",
     "infra:console": "docker compose -f infra/compose/compose.yaml --profile events --profile console up -d --wait",
     "infra:down": "docker compose -f infra/compose/compose.yaml --profile '*' down",

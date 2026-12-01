@@ -10,12 +10,25 @@ export interface JsonSchema {
 // Events are add-only: a field may be added only if it is optional, because events already in
 // Kafka (and replays of them) do not have it. Nothing may be removed, renamed, retyped or made
 // optional, because consumers written against the baseline rely on it.
+// An enum may gain values (every old event still has one of the old ones) but never lose one
+// (ADR 0014). Not forward compatible: consumers that parse the enum deploy before producers that
+// write a new value. Only a bare `enum` counts; a nullable enum (anyOf) is compared as a whole.
 // It recurses into object properties only: items, anyOf and the rest are compared as a whole, so
 // a change inside an array of objects is reported even when it is add-only. Strict, but safe
 export function breakingChanges(baseline: JsonSchema, current: JsonSchema, path = '$'): string[] {
   const { properties: oldProps = {}, required: oldRequired = [], ...oldRest } = baseline;
   const { properties: newProps = {}, required: newRequired = [], ...newRest } = current;
   const problems: string[] = [];
+
+  const oldEnum = oldRest.enum;
+  const newEnum = newRest.enum;
+  if (Array.isArray(oldEnum) && Array.isArray(newEnum)) {
+    for (const value of oldEnum) {
+      if (!newEnum.includes(value)) problems.push(`${path}: enum value ${String(value)} removed`);
+    }
+    delete oldRest.enum;
+    delete newRest.enum;
+  }
 
   if (!isDeepStrictEqual(withoutLibraryPattern(oldRest), withoutLibraryPattern(newRest))) {
     problems.push(`${path}: type or format changed`);

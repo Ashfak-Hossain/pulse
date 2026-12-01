@@ -129,8 +129,11 @@ describe('Sessions, cookies and guards over HTTP', () => {
       expect(access).toMatch(/; Secure/);
       expect(access).toMatch(/; SameSite=Lax/);
 
-      // Sent only to /auth (refresh in PR 3), never with ordinary requests
-      expect(refresh).toMatch(/; Max-Age=2592000;/);
+      // Sent only to /auth (refresh in PR 3), never with ordinary requests. A rider's lasts 30
+      // days and ends with the session row, so a moment under that
+      const maxAge = Number(/; Max-Age=(\d+);/.exec(refresh ?? '')?.[1]);
+      expect(maxAge).toBeGreaterThan(2_592_000 - 60);
+      expect(maxAge).toBeLessThanOrEqual(2_592_000);
       expect(refresh).toMatch(/; Path=\/auth;/);
       expect(refresh).toMatch(/; HttpOnly/);
       expect(refresh).toMatch(/; Secure/);

@@ -176,6 +176,20 @@
       "when": 1795170201944,
       "tag": "0024_user-profile-privileges",
       "breakpoints": true
+    },
+    {
+      "idx": 25,
+      "version": "7",
+      "when": 1796026172624,
+      "tag": "0025_admin-roles",
+      "breakpoints": true
+    },
+    {
+      "idx": 26,
+      "version": "7",
+      "when": 1796026201988,
+      "tag": "0026_admin-roles-guards",
+      "breakpoints": true
     }
   ]
 }

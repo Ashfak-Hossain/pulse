@@ -1,6 +1,9 @@
 import { randomUUID } from 'node:crypto';
 import {
   and,
+  appUser,
+  auditLog,
+  campus,
   createDb,
   emailDelivery,
   eq,
@@ -11,19 +14,29 @@ import {
 } from '@pulse/db';
 import { inject, vi } from 'vitest';
 import { emailsWithSubject } from './support/mailpit.js';
-import { freePort, startApp, type LogLine, type RunningApp } from './support/processes.js';
+import { freePort, runCli, startApp, type LogLine, type RunningApp } from './support/processes.js';
 
 // Every state-changing request must come from the app's own origin (OriginGuard)
 const appOrigin = 'http://localhost:5173';
 
-// The whole backbone with the real programs: POST /admin/campuses on the built API → outbox →
-// relay → Kafka → notifier → RabbitMQ → mailer → Mailpit. Then two crashes are replayed by
-// putting the database back the way the crash would have left it, and the email still goes out
-// once. The cases run in order and share one campus.
+// The whole backbone with the real programs: the admin:grant CLI makes a platform admin, who
+// signs in and calls POST /admin/campuses on the built API → outbox → relay → Kafka → notifier →
+// RabbitMQ → mailer → Mailpit. Then two crashes are replayed by putting the database back the way
+// the crash would have left it, and the email still goes out once. The cases run in order and
+// share one campus.
 
-const adminToken = 'e2e-admin-token-not-a-secret-0123456789abcdef';
 const opsMailTo = 'ops@pulse.test';
 const run = randomUUID().slice(0, 8);
+// The platform admin's own campus, seeded directly: the first campus has no admin to create it
+const homeCampus = {
+  id: randomUUID(),
+  name: `Flow home ${run}`,
+  slug: `flow-home-${run}`,
+  emailDomains: [`flow-home-${run}.pulse.test`],
+  location: { x: 90.4274, y: 23.8223 },
+  timezone: 'Asia/Dhaka',
+};
+const adminEmail = `admin@flow-home-${run}.pulse.test`;
 const newCampus = {
   name: `Flow ${run}`,
   slug: `flow-${run}`,
@@ -71,9 +84,7 @@ beforeAll(async () => {
     HOST: '127.0.0.1',
     PORT: String(port),
     DATABASE_URL: inject('appUrl'),
-    ADMIN_TOKEN: adminToken,
-    // Required at boot; this flow never signs in, so nothing ever connects to the port
-    REDIS_URL: 'redis://127.0.0.1:1',
+    REDIS_URL: inject('redisUrl'),
     OTP_PEPPER: 'flow-e2e-otp-pepper-not-a-secret-0123456789ab',
     JWT_SECRET: 'flow-e2e-jwt-secret-not-a-secret-0123456789ab',
     APP_ORIGIN: appOrigin,
@@ -84,6 +95,27 @@ beforeAll(async () => {
     api.waitForHttp(`${apiUrl}/health/ready`),
   ]);
 });
+
+/**
+ * Signs in over HTTP with the code the API logs outside production (no mailer before S80) and
+ * returns the access cookie.
+ */
+async function signIn(email: string): Promise<string> {
+  const from = api.lines.length;
+  const post = (path: string, body: object) =>
+    fetch(`${apiUrl}${path}`, {
+      method: 'POST',
+      headers: { 'content-type': 'application/json', origin: appOrigin },
+      body: JSON.stringify(body),
+    });
+  expect((await post('/auth/otp/request', { email })).status).toBe(202);
+  const line = await api.waitForLine((l) => l.text.includes(`Sign-in code for ${email}`), from);
+  const code = /: (\d{6})/.exec(line.text)?.[1] ?? '';
+  const verified = await post('/auth/otp/verify', { email, code });
+  expect(verified.status).toBe(200);
+  const cookie = verified.headers.getSetCookie().find((c) => c.startsWith('pulse_at='));
+  return cookie?.split(';')[0] ?? '';
+}
 
 afterAll(async () => {
   await Promise.allSettled([api?.stop(), worker?.stop()]);
@@ -123,11 +155,52 @@ async function expectHandledOnce(): Promise<void> {
 }
 
 describe('a new campus, from the API to one email', () => {
+  it('makes the first platform admin with the CLI, once, and refuses a bad campus', async () => {
+    await owner.insert(campus).values(homeCampus);
+    const env = { MIGRATION_DATABASE_URL: inject('ownerUrl') };
+    const grant = (slug: string) =>
+      runCli('api', 'admin-grant', ['--email', adminEmail, '--campus', slug], env);
+
+    const first = await grant(homeCampus.slug);
+    expect(first).toMatchObject({ code: 0, stderr: '' });
+    // The address never appears in the output (shell history, CI logs)
+    expect(first.stdout).not.toContain(adminEmail);
+    expect((await grant(homeCampus.slug)).code).toBe(0);
+
+    // One grant on record, however often it runs: the person as their own actor, marked as the CLI
+    const [admin] = await owner
+      .select({ id: appUser.id, role: appUser.role })
+      .from(appUser)
+      .where(eq(appUser.email, adminEmail));
+    expect(admin?.role).toBe('platform_admin');
+    const audit = await owner
+      .select({ actorId: auditLog.actorId, metadata: auditLog.metadata })
+      .from(auditLog)
+      .where(and(eq(auditLog.entityId, admin?.id ?? ''), eq(auditLog.action, 'admin.appoint')));
+    expect(audit).toEqual([
+      {
+        actorId: admin?.id,
+        metadata: { role: 'platform_admin', previousRole: 'student', source: 'cli' },
+      },
+    ]);
+
+    expect((await grant(`missing-${run}`)).code).toBe(1);
+    const offDomain = await runCli(
+      'api',
+      'admin-grant',
+      ['--email', `admin@elsewhere-${run}.pulse.test`, '--campus', homeCampus.slug],
+      env,
+    );
+    expect(offDomain.code).toBe(1);
+    expect((await runCli('api', 'admin-grant', [], env)).code).toBe(2);
+  });
+
   it('sends exactly one email for a campus created through the API', async () => {
+    const cookie = await signIn(adminEmail);
     const response = await fetch(`${apiUrl}/admin/campuses`, {
       method: 'POST',
       headers: {
-        authorization: `Bearer ${adminToken}`,
+        cookie,
         'content-type': 'application/json',
         origin: appOrigin,
       },

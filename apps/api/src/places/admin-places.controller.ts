@@ -18,7 +18,7 @@ import {
   type UpdateZone,
   type Zone,
 } from '@pulse/contracts';
-import { CurrentUser, Roles } from '../auth/auth.guard.js';
+import { CAMPUS_ADMINS, CurrentUser, Roles } from '../auth/auth.guard.js';
 import type { SignedInUser } from '../auth/session.service.js';
 import { ZodValidationPipe } from '../common/zod-validation.pipe.js';
 import { PlacesService } from './places.service.js';
@@ -27,7 +27,7 @@ const params = new ZodValidationPipe(placeParamsSchema);
 
 // Campus admins manage the places of their own campus. The guard runs before the pipes, so a
 // student gets 403 without learning the body rules
-@Roles('campus_admin')
+@Roles(...CAMPUS_ADMINS)
 @Controller('admin')
 export class AdminPlacesController {
   constructor(private readonly places: PlacesService) {}

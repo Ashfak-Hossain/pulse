@@ -15,6 +15,7 @@ import {
 import { createEvent, routeFor } from '@pulse/events';
 import { randomUUID } from 'node:crypto';
 
+import { writeAudit } from '../common/audit.js';
 import { DATABASE } from '../db/db.module.js';
 
 type CampusRow = typeof campus.$inferSelect;
@@ -80,7 +81,7 @@ export class CampusService {
    * an email domain another campus already owns → 409: sign-in finds the campus by domain, so two
    * owners would lock students of both campuses out
    */
-  async create(input: CreateCampus): Promise<Campus> {
+  async create(actor: { id: string }, input: CreateCampus): Promise<Campus> {
     // Made here, never taken from the request: withCampus(id) lets the insert policy pass for
     // this one row only
     const id = randomUUID();
@@ -129,6 +130,10 @@ export class CampusService {
           key,
           payload: event.payload,
           createdAt: occurredAt,
+        });
+        // The new campus's first audit row: its admins later see which platform admin made it
+        await writeAudit(tx, { id: actor.id, campusId: id }, 'campus.create', 'campus', id, {
+          slug: input.slug,
         });
       });
     } catch (error) {

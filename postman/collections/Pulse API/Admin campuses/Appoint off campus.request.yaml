@@ -1,0 +1,23 @@
+$kind: http-request
+description: An address on another campus's domain could never sign in to this campus, so the appointment is refused with 422 and a stable code.
+url: "{{baseUrl}}/admin/campuses/{{newCampusId}}/admins"
+method: POST
+headers:
+  Accept: application/json
+  Content-Type: application/json
+  Origin: "{{appOrigin}}"
+body:
+  type: json
+  content: '{"email": "someone@elsewhere.pulse.test"}'
+scripts:
+  - type: afterResponse
+    code: |-
+      pm.test('status is 422', () => pm.response.to.have.status(422));
+      pm.test('says why, with a code a client can handle', () => {
+        const body = pm.response.json();
+        pm.expect(body.statusCode).to.equal(422);
+        pm.expect(body.code).to.equal('EMAIL_NOT_IN_CAMPUS');
+      });
+    language: text/javascript
+examples: .resources/Appoint off campus.resources/examples
+order: 4000

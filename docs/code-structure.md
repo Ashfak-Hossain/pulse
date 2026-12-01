@@ -35,8 +35,9 @@ apps/worker/src/
 
 apps/api/src/
   main.ts          starts the API
+  admin-grant.ts   command line: makes the first platform admin (pnpm admin:grant)
   app.module.ts    joins the modules; app.setup.ts sets up what every request goes through
-  auth/ campus/ catalog/ course/ fare/ health/
+  admins/ auth/ campus/ catalog/ course/ fare/ health/ me/ places/ term/
                    one Nest module per domain: x.module.ts, x.controller.ts, x.service.ts
                    (only the files it needs: health/ has no service; auth/ has several)
                    A module uses another's exported service, e.g. CampusService.idBySlug

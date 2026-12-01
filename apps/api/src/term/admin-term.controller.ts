@@ -7,14 +7,14 @@ import {
   type CreateTerm,
   type TermParams,
 } from '@pulse/contracts';
-import { CurrentUser, Roles } from '../auth/auth.guard.js';
+import { CAMPUS_ADMINS, CurrentUser, Roles } from '../auth/auth.guard.js';
 import type { SignedInUser } from '../auth/session.service.js';
 import { ZodValidationPipe } from '../common/zod-validation.pipe.js';
 import { TermService } from './term.service.js';
 
 // Campus admins list, create and activate the terms of their own campus. Students read terms through
 // the public /campuses/:slug/terms
-@Roles('campus_admin')
+@Roles(...CAMPUS_ADMINS)
 @Controller('admin/terms')
 export class AdminTermController {
   constructor(private readonly terms: TermService) {}

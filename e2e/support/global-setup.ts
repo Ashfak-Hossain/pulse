@@ -6,17 +6,23 @@ import type { TestProject } from 'vitest/node';
 
 // The image Compose runs (infra/compose/compose.yaml)
 const mailpitImage = 'axllent/mailpit:v1.33';
+const redisImage = 'redis:8.10-alpine';
 
 // Every service the two programs need, started side by side; the test reads the addresses with
 // inject()
 export default async function setup(project: TestProject): Promise<() => Promise<void>> {
-  const [database, kafka, rabbit, mailpit] = await Promise.all([
+  const [database, kafka, rabbit, mailpit, redis] = await Promise.all([
     startTestDatabase(),
     startTestKafka(),
     startTestRabbit(),
     new GenericContainer(mailpitImage)
       .withExposedPorts(1025, 8025)
       .withWaitStrategy(Wait.forHttp('/readyz', 8025))
+      .start(),
+    // Sign-in rate limits: the flow signs in a platform admin to create its campus
+    new GenericContainer(redisImage)
+      .withExposedPorts(6379)
+      .withWaitStrategy(Wait.forLogMessage('Ready to accept connections'))
       .start(),
   ]);
   const mailpitHost = mailpit.getHost();
@@ -28,9 +34,10 @@ export default async function setup(project: TestProject): Promise<() => Promise
   project.provide('kafkaBrokers', kafka.brokers);
   project.provide('amqpUrl', rabbit.amqpUrl);
   project.provide('smtpUrl', `smtp://${mailpitHost}:${mailpit.getMappedPort(1025)}`);
+  project.provide('redisUrl', `redis://${redis.getHost()}:${redis.getMappedPort(6379)}`);
   project.provide('mailpitApi', `http://${mailpitHost}:${mailpit.getMappedPort(8025)}/api/v1`);
   return async () => {
-    await Promise.all([database.stop(), kafka.stop(), rabbit.stop(), mailpit.stop()]);
+    await Promise.all([database.stop(), kafka.stop(), rabbit.stop(), mailpit.stop(), redis.stop()]);
   };
 }
 
@@ -45,5 +52,6 @@ declare module 'vitest' {
     amqpUrl: string;
     smtpUrl: string;
     mailpitApi: string;
+    redisUrl: string;
   }
 }

@@ -1,3 +1,18 @@
+export {
+  adminRoleSchema,
+  appointAdminSchema,
+  campusAdminIdParamsSchema,
+  campusAdminListSchema,
+  campusAdminSchema,
+  campusIdParamsSchema,
+  isAdminRole,
+  type AdminRole,
+  type AppointAdmin,
+  type CampusAdmin,
+  type CampusAdminIdParams,
+  type CampusAdminList,
+  type CampusIdParams,
+} from './admin.js';
 export { apiErrorSchema, apiIssueSchema, type ApiError, type ApiIssue } from './errors.js';
 export {
   campusLookupBodySchema,
@@ -63,6 +78,7 @@ export {
   otpRequestBodySchema,
   otpVerifyBodySchema,
   otpVerifyResultSchema,
+  signInEmailSchema,
   userRoleSchema,
   userStatusSchema,
   type AuthSession,

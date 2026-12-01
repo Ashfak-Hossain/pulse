@@ -31,7 +31,7 @@ import { VehicleService } from './vehicle.service.js';
 const itemParams = new ZodValidationPipe(meItemParamsSchema);
 
 // People who ride: everyone but shuttle operators, who run vehicles of their own company
-const RIDERS = ['student', 'faculty', 'staff', 'campus_admin'] as const;
+const RIDERS = ['student', 'faculty', 'staff', 'campus_admin', 'platform_admin'] as const;
 
 // The signed-in user's own data. Signing in is required (the global guard); the user is always
 // the caller, so there is no user id in any path

@@ -7,7 +7,7 @@ import { eventEnvelopeSchema } from './envelope.js';
 export const profileChangedPayloadSchema = z.object({
   campusId: z.uuid(),
   userId: z.uuid(),
-  role: z.enum(['student', 'faculty', 'staff', 'operator', 'campus_admin']),
+  role: z.enum(['student', 'faculty', 'staff', 'operator', 'campus_admin', 'platform_admin']),
   status: z.enum(['pending_profile', 'active', 'suspended', 'deleted']),
   // The rest is null until the user saves their preferences
   zoneId: z.uuid().nullable(),
