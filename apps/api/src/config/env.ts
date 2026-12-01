@@ -13,8 +13,6 @@ const envSchema = z
     PORT: z.coerce.number().int().min(1).max(65535).default(4000),
     // The app role (pulse_app), never the owner: row-level security only limits pulse_app
     DATABASE_URL: z.url({ protocol: /^postgres(ql)?$/ }),
-    // Stand-in for the platform_admin role until that role exists. Unset = admin routes answer 401
-    ADMIN_TOKEN: secret.optional(),
     // Sign-in rate-limit counters. Sign-in answers 503 while Redis is down, never "allowed"
     REDIS_URL: z.url({ protocol: /^rediss?$/ }),
     // Keys every code hash and IP hash. Changing it voids every code still waiting to be used

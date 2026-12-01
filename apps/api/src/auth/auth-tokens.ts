@@ -5,6 +5,8 @@ import { z } from 'zod';
 
 /** Time limits of tokens */
 export const ACCESS_TOKEN_TTL_SEC = 15 * 60;
+// The longest any session can live (the sliding 30 days). Each session's real end is set in
+// session.service.ts; this bounds how old an access token sign-out still accepts
 export const REFRESH_TOKEN_TTL_SEC = 30 * 24 * 60 * 60;
 
 /** Who an access token was issued to. Guards still read role and status from the database. */

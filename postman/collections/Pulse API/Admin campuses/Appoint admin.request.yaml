@@ -1,0 +1,36 @@
+$kind: http-request
+description: Makes an address a campus admin of the campus Create campus made (newCampusId). The address must be on that campus's email domains (422 EMAIL_NOT_IN_CAMPUS otherwise); a new address becomes a pending account, completed at its first sign-in. role may be campus_admin (the default) or platform_admin; appoint only grants, so a platform admin appointed as campus admin answers 409 ROLE_DOWNGRADE (lower a role with Revoke admin). 200, not 201, because an existing account often only gains a role. Ends the person's sessions and writes an audit row and ProfileChanged.
+url: "{{baseUrl}}/admin/campuses/{{newCampusId}}/admins"
+method: POST
+headers:
+  Accept: application/json
+  Content-Type: application/json
+  Origin: "{{appOrigin}}"
+body:
+  type: json
+  content: '{"email": "{{appointEmail}}"}'
+scripts:
+  - type: beforeRequest
+    code: |-
+      pm.environment.set('appointEmail', `admin-${Date.now().toString(36)}@${pm.environment.get('campusSlug')}.pulse.test`);
+    language: text/javascript
+  - type: afterResponse
+    code: |-
+      pm.test('status is 200 (403: make your user a platform admin, see the folder)', () =>
+        pm.response.to.have.status(200),
+      );
+      pm.test('has exactly the contract fields', () =>
+        pm.expect(Object.keys(pm.response.json()).sort()).to.eql(
+          ['email', 'firstName', 'id', 'lastName', 'role', 'status'],
+        ),
+      );
+      pm.test('is a pending campus admin with the address sent', () => {
+        const admin = pm.response.json();
+        pm.expect(admin.email).to.equal(pm.environment.get('appointEmail'));
+        pm.expect(admin.role).to.equal('campus_admin');
+        pm.expect(admin.status).to.equal('pending_profile');
+        pm.environment.set('appointedAdminId', admin.id);
+      });
+    language: text/javascript
+examples: .resources/Appoint admin.resources/examples
+order: 3000

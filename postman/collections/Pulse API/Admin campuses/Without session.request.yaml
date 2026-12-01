@@ -1,11 +1,12 @@
 $kind: http-request
-description: 'No Authorization header: 401 before the body is even read, so a caller without the token learns nothing about the rules.'
+description: 'Not signed in (the old admin token is gone): 401 before the body is even read, so the caller learns nothing about the rules. Sends a dead access cookie: Postman puts it in front of the cookie jar''s, and the first one wins, so this is 401 even after the Auth folder signed you in.'
 url: "{{baseUrl}}/admin/campuses"
 method: POST
 headers:
   Accept: application/json
   Content-Type: application/json
   Origin: "{{appOrigin}}"
+  Cookie: pulse_at=signed-out
 body:
   type: json
   content: |-
@@ -22,5 +23,5 @@ scripts:
         }),
       );
     language: text/javascript
-examples: .resources/Without token.resources/examples
+examples: .resources/Without session.resources/examples
 order: 2000

@@ -1,6 +1,9 @@
 import { auditLog, type Transaction } from '@pulse/db';
 
-/** Who did an admin write: their id is the actor, and the row goes to their campus. */
+/**
+ * Who did an admin write and where: id is the actor, and the row goes to campusId. That is the
+ * actor's own campus, except when a platform admin acts on another campus: then it is that one
+ */
 export type AuditActor = { id: string; campusId: string };
 
 /**

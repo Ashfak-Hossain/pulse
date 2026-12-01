@@ -1,7 +1,17 @@
 import type { INestApplication } from '@nestjs/common';
 import { Test } from '@nestjs/testing';
 import { apiErrorSchema, campusSchema, type CreateCampus } from '@pulse/contracts';
-import { campus, createDb, eq, outboxEvent, sql, type Database } from '@pulse/db';
+import {
+  and,
+  appUser,
+  auditLog,
+  campus,
+  createDb,
+  eq,
+  outboxEvent,
+  sql,
+  type Database,
+} from '@pulse/db';
 import { parseEvent } from '@pulse/events';
 import request from 'supertest';
 import { randomUUID } from 'node:crypto';
@@ -9,15 +19,19 @@ import type { App } from 'supertest/types.js';
 import { inject } from 'vitest';
 import { configureApp } from '../src/app.setup.js';
 import { AppModule } from '../src/app.module.js';
+import { OTP_MAILER } from '../src/auth/otp-mailer.js';
+import { RateLimiter } from '../src/auth/rate-limiter.js';
 import { DATABASE } from '../src/db/db.module.js';
+import { recordingMailer, signIn } from './support/sign-in.js';
 
 // Every state-changing request must come from the app's own origin (OriginGuard)
 const origin = process.env.APP_ORIGIN ?? '';
 
 // Shared database, files run in parallel: every slug here carries this file's run id
 const run = randomUUID().slice(0, 8);
-// Set in vitest.config.e2e.ts
-const auth = `Bearer ${process.env.ADMIN_TOKEN ?? ''}`;
+// The platform admin and a campus admin sign in on a campus of their own
+const homeCampus = randomUUID();
+const homeDomain = `home-${run}.pulse.test`;
 
 function newCampus(label: string): CreateCampus {
   return {
@@ -35,13 +49,19 @@ describe('POST /admin/campuses, against a real database', () => {
   let owner: Database;
   const failSlug = `admin-fail-${run}`;
   const trigger = `e2e_fail_outbox_${run}`;
+  const mailer = recordingMailer();
+  const as = { platformAdmin: '', platformAdminId: '', campusAdmin: '' };
 
-  const post = (body: unknown, authorization: string | null = auth) => {
+  const post = (body: unknown, cookie: string | null = as.platformAdmin) => {
     const req = request(app.getHttpServer()).post('/admin/campuses').set('Origin', origin);
-    return (authorization === null ? req : req.set('Authorization', authorization)).send(
-      body as object,
-    );
+    return (cookie === null ? req : req.set('Cookie', cookie)).send(body as object);
   };
+  // The role is read on every request, so the cookie signed in a moment ago carries it
+  async function signInAs(role: 'campus_admin' | 'platform_admin', email: string) {
+    const device = await signIn(app, mailer, origin, email);
+    await owner.update(appUser).set({ role }).where(eq(appUser.id, device.userId));
+    return device;
+  }
 
   const campusesWithSlug = (slug: string) =>
     owner.select().from(campus).where(eq(campus.slug, slug));
@@ -69,14 +89,33 @@ describe('POST /admin/campuses, against a real database', () => {
       `),
     );
 
+    await owner.insert(campus).values({
+      id: homeCampus,
+      name: `Admin E2E home ${run}`,
+      slug: `admin-home-${run}`,
+      emailDomains: [homeDomain],
+      location: { x: 90.4274, y: 23.8223 },
+      timezone: 'Asia/Dhaka',
+    });
+
     const moduleRef = await Test.createTestingModule({ imports: [AppModule] })
       .overrideProvider(DATABASE)
       .useFactory({ factory: () => createDb(inject('appUrl')) })
+      // Rate limits have their own e2e file; here they would only need a Redis container
+      .overrideProvider(RateLimiter)
+      .useValue({ hit: () => Promise.resolve() })
+      .overrideProvider(OTP_MAILER)
+      .useValue(mailer)
       .compile();
     app = moduleRef.createNestApplication();
     configureApp(app);
     await app.init();
-  });
+
+    const platformAdmin = await signInAs('platform_admin', `padmin@${homeDomain}`);
+    as.platformAdmin = platformAdmin.access;
+    as.platformAdminId = platformAdmin.userId;
+    as.campusAdmin = (await signInAs('campus_admin', `cadmin@${homeDomain}`)).access;
+  }, 120_000);
 
   afterAll(async () => {
     await owner
@@ -122,6 +161,15 @@ describe('POST /admin/campuses, against a real database', () => {
     // The eventId is the outbox row's own id, never the campus id
     expect(event?.id).not.toBe(created.id);
 
+    // The new campus's first audit row names the platform admin, who belongs to another campus
+    const audit = await owner
+      .select()
+      .from(auditLog)
+      .where(and(eq(auditLog.campusId, created.id), eq(auditLog.action, 'campus.create')));
+    expect(audit).toEqual([
+      expect.objectContaining({ actorId: as.platformAdminId, metadata: { slug: body.slug } }),
+    ]);
+
     // Mirrors toRecord() in apps/worker/src/relay/record.ts: the row read back as an envelope
     const parsed = parseEvent({
       eventId: event?.id,
@@ -138,8 +186,7 @@ describe('POST /admin/campuses, against a real database', () => {
     });
   });
 
-  // Every token case is in admin-token.guard.spec.ts; this proves the guard is on the route
-  it('answers 401 without the admin token and writes nothing', async () => {
+  it('answers 401 without a session, even with the retired admin token, and writes nothing', async () => {
     const body = newCampus('noauth');
     const res = await post(body, null).expect(401);
     expect(apiErrorSchema.parse(res.body)).toEqual({
@@ -147,7 +194,17 @@ describe('POST /admin/campuses, against a real database', () => {
       error: 'Unauthorized',
       message: 'Unauthorized',
     });
+    await request(app.getHttpServer())
+      .post('/admin/campuses')
+      .set('Origin', origin)
+      .set('Authorization', 'Bearer e2e-admin-token-not-a-secret-0123456789abcdef')
+      .send(body)
+      .expect(401);
     expect(await campusesWithSlug(body.slug)).toHaveLength(0);
+  });
+
+  it('answers 403 to a campus admin, before reading the body', async () => {
+    await post({}, as.campusAdmin).expect(403);
   });
 
   it('answers 400 for an unknown field (a client-chosen id) and writes nothing', async () => {

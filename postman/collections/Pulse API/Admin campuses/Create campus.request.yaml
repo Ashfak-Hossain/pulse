@@ -1,12 +1,11 @@
 $kind: http-request
 name: Create campus
-description: Creates a campus and its CampusCreated outbox row in one transaction. The id is made by the server; the body is strict (unknown fields answer 400). The slug is new on every send, so repeats give 201; a slug that already exists answers 409.
+description: Creates a campus, its CampusCreated outbox row and a campus.create audit row in one transaction. Platform admins only (403 otherwise). The id is made by the server; the body is strict (unknown fields answer 400). The slug is new on every send, so repeats give 201; a slug that already exists answers 409.
 url: "{{baseUrl}}/admin/campuses"
 method: POST
 headers:
   Accept: application/json
   Content-Type: application/json
-  Authorization: Bearer {{adminToken}}
   Origin: "{{appOrigin}}"
 body:
   type: json
@@ -18,17 +17,15 @@ body:
       "timezone": "Asia/Dhaka",
       "location": { "lat": 23.8103, "lng": 90.4125 }
     }
-auth:
-  type: bearer
 scripts:
   - type: beforeRequest
     code: |-
       // A fresh slug per send, so the request can be run again without a 409
-      pm.variables.set('campusSlug', `demo-${Date.now().toString(36)}`);
+      pm.environment.set('campusSlug', `demo-${Date.now().toString(36)}`);
     language: text/javascript
   - type: afterResponse
     code: |-
-      pm.test('status is 201 (401: set adminToken to ADMIN_TOKEN from .env)', () =>
+      pm.test('status is 201 (403: make your user a platform admin, see the folder)', () =>
         pm.response.to.have.status(201),
       );
       pm.test('has exactly the contract fields', () =>
@@ -38,8 +35,10 @@ scripts:
       );
       pm.test('is the campus that was sent, with a server-made id', () => {
         const body = pm.response.json();
-        pm.expect(body.slug).to.equal(pm.variables.get('campusSlug'));
+        pm.expect(body.slug).to.equal(pm.environment.get('campusSlug'));
         pm.expect(body.id).to.match(/^[0-9a-f-]{36}$/);
+        // The admin requests below appoint someone for this campus
+        pm.environment.set('newCampusId', body.id);
       });
     language: text/javascript
 examples: .resources/Create campus.resources/examples

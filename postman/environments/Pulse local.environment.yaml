@@ -4,8 +4,6 @@ values:
     value: 'http://127.0.0.1:4000'
   - key: appOrigin
     value: 'http://localhost:3000'
-  - key: adminToken
-    value: ''
   - key: otpEmail
     value: ''
   - key: otpCode
@@ -27,4 +25,12 @@ values:
   - key: vehicleId
     value: ''
   - key: trustedContactId
+    value: ''
+  - key: campusSlug
+    value: ''
+  - key: newCampusId
+    value: ''
+  - key: appointEmail
+    value: ''
+  - key: appointedAdminId
     value: ''

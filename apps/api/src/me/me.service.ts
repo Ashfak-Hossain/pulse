@@ -12,7 +12,6 @@ import {
   asc,
   campus,
   eq,
-  outboxEvent,
   preference,
   sql,
   type Database,
@@ -20,10 +19,9 @@ import {
   withCampus,
   zone,
 } from '@pulse/db';
-import { createEvent, routeFor } from '@pulse/events';
 import { cellCenter, toCell } from '@pulse/geo';
-import { randomUUID } from 'node:crypto';
 import type { SignedInUser } from '../auth/session.service.js';
+import { writeProfileChanged } from '../common/profile-changed.js';
 import { DATABASE } from '../db/db.module.js';
 
 type Caller = Pick<SignedInUser, 'id' | 'campusId'>;
@@ -231,42 +229,4 @@ async function readStoredPreferences(
           : null,
     },
   };
-}
-
-// The full snapshot the compacted profiles topic keeps per user: read back after the change, so
-// it is exactly what the database now holds. No names, phones or home pin
-async function writeProfileChanged(tx: Transaction, caller: Caller): Promise<void> {
-  const [row] = await tx
-    .select({
-      role: appUser.role,
-      status: appUser.status,
-      zoneId: preference.zoneId,
-      homeCell: preference.homeCell,
-      genderPref: preference.genderPref,
-      modes: preference.modes,
-      autopilotOn: preference.autopilotOn,
-    })
-    .from(appUser)
-    .leftJoin(preference, eq(preference.userId, appUser.id))
-    .where(eq(appUser.id, caller.id))
-    .limit(1);
-  if (!row) throw new NotFoundException('User not found');
-
-  const event = createEvent(
-    'ProfileChanged',
-    { campusId: caller.campusId, userId: caller.id, ...row },
-    { eventId: randomUUID(), occurredAt: new Date() },
-  );
-  const { topic, key } = routeFor(event);
-  // No .returning(): pulse_app cannot read outbox_event
-  await tx.insert(outboxEvent).values({
-    id: event.eventId,
-    aggregate: 'user',
-    aggregateId: caller.id,
-    type: event.type,
-    version: event.version,
-    topic,
-    key,
-    payload: event.payload,
-  });
 }

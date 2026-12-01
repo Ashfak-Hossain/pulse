@@ -111,19 +111,29 @@ describe('Refresh rotation and session management over HTTP', () => {
     const started: Promise<T>[] = [];
     await owner.transaction(async (tx) => {
       await tx.execute(sql`select id from auth_session where id = ${id} for update`);
+      const { rows } = await tx.execute<{ pid: number }>(sql`select pg_backend_pid() as pid`);
+      const lockerPid = Number(rows[0]?.pid);
       for (const [index, send] of requests.entries()) {
         started.push(send());
-        await waitForLockWaiters(index + 1);
+        await waitForLockWaiters(lockerPid, index + 1);
       }
     });
     return Promise.all(started);
   }
 
-  async function waitForLockWaiters(count: number): Promise<void> {
+  // Counts only sessions blocked by this test's own locker, directly or behind another waiter
+  // (row lock waiters queue behind each other). Other files share the database and wait on locks
+  // of their own (a campus create, an admin change), which must not count here
+  async function waitForLockWaiters(lockerPid: number, count: number): Promise<void> {
     for (let tries = 0; tries < 400; tries += 1) {
       const { rows } = await owner.execute(
-        sql`select count(*)::int as waiting from pg_stat_activity
-            where wait_event_type = 'Lock' and datname = current_database()`,
+        sql`with recursive blocked(pid) as (
+              select pid from pg_stat_activity where ${lockerPid} = any(pg_blocking_pids(pid))
+              union
+              select a.pid from pg_stat_activity a
+              join blocked b on b.pid = any(pg_blocking_pids(a.pid))
+            )
+            select count(*)::int as waiting from blocked`,
       );
       if (Number(rows[0]?.waiting) >= count) return;
       await new Promise((resolve) => setTimeout(resolve, 25));
@@ -183,9 +193,12 @@ describe('Refresh rotation and session management over HTTP', () => {
       const res = await refresh(first.refresh).expect(204);
       const setCookie = setCookieOf(res);
       expect(setCookie.find((line) => line.startsWith('pulse_at='))).toMatch(/; Max-Age=900;/);
-      expect(setCookie.find((line) => line.startsWith('pulse_rt='))).toMatch(
-        /; Max-Age=2592000; Path=\/auth;/,
-      );
+      // A rider's sign-in slides another 30 days; the cookie ends with the row, so a moment less
+      const refreshLine = setCookie.find((line) => line.startsWith('pulse_rt=')) ?? '';
+      expect(refreshLine).toMatch(/; Path=\/auth;/);
+      const maxAge = Number(/; Max-Age=(\d+);/.exec(refreshLine)?.[1]);
+      expect(maxAge).toBeGreaterThan(2_592_000 - 60);
+      expect(maxAge).toBeLessThanOrEqual(2_592_000);
 
       const second: Device = {
         userId: first.userId,

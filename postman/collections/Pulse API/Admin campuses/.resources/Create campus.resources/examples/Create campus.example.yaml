@@ -5,7 +5,6 @@ request:
   headers:
     Accept: application/json
     Content-Type: application/json
-    Authorization: Bearer {{adminToken}}
     Origin: http://localhost:3000
   body:
     type: json

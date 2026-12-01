@@ -2,7 +2,7 @@ import { Injectable } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import type { CookieOptions, Request, Response } from 'express';
 import type { Env } from '../config/env.js';
-import { ACCESS_TOKEN_TTL_SEC, REFRESH_TOKEN_TTL_SEC } from './auth-tokens.js';
+import { ACCESS_TOKEN_TTL_SEC } from './auth-tokens.js';
 import type { SessionTokens } from './session.service.js';
 
 export const ACCESS_COOKIE = 'pulse_at';
@@ -41,9 +41,10 @@ export class AuthCookies {
       maxAge: ACCESS_TOKEN_TTL_SEC * 1000,
     });
 
+    // Ends with the sign-in itself (12 hours for an admin), so the browser drops a dead cookie
     res.cookie(REFRESH_COOKIE, tokens.refreshToken, {
       ...this.refresh,
-      maxAge: REFRESH_TOKEN_TTL_SEC * 1000,
+      maxAge: Math.max(0, tokens.expiresAt.getTime() - Date.now()),
     });
   }
 

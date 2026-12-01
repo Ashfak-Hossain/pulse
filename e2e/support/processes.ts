@@ -1,4 +1,4 @@
-import { spawn } from 'node:child_process';
+import { execFile, spawn } from 'node:child_process';
 import { createServer } from 'node:net';
 import { createInterface } from 'node:readline';
 import { setTimeout as sleep } from 'node:timers/promises';
@@ -124,5 +124,32 @@ export async function freePort(): Promise<number> {
         else reject(new Error('Could not find a free port'));
       });
     });
+  });
+}
+
+/** How a command-line program ended, with everything it printed. */
+export type CliResult = { code: number; stdout: string; stderr: string };
+
+/**
+ * Runs a built command-line program of an app (`apps/<name>/dist/<script>.js`) to the end, with
+ * only the env passed here. Never throws for a non-zero exit: the test checks `code`.
+ */
+export function runCli(
+  name: 'api',
+  script: string,
+  args: string[],
+  env: Record<string, string>,
+): Promise<CliResult> {
+  const entry = fileURLToPath(new URL(`apps/${name}/dist/${script}.js`, repoRoot));
+  return new Promise((resolve) => {
+    execFile(
+      process.execPath,
+      [entry, ...args],
+      { env: { PATH: process.env.PATH ?? '', ...env }, timeout: WAIT_MS },
+      (error, stdout, stderr) => {
+        const code = error && typeof error.code === 'number' ? error.code : error ? 1 : 0;
+        resolve({ code, stdout, stderr });
+      },
+    );
   });
 }

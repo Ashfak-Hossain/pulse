@@ -1,7 +1,7 @@
 import { randomUUID } from 'node:crypto';
 import { Inject, Injectable } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
-import type { AuthSessionList, AuthUser } from '@pulse/contracts';
+import { isAdminRole, type AuthSessionList, type AuthUser } from '@pulse/contracts';
 import {
   and,
   appUser,
@@ -34,7 +34,8 @@ import {
  */
 export type SignedInUser = AuthUser & { sessionId: string; familyId: string };
 
-export type SessionTokens = { accessToken: string; refreshToken: string };
+/** expiresAt is when the device's sign-in ends, so the refresh cookie can end with it. */
+export type SessionTokens = { accessToken: string; refreshToken: string; expiresAt: Date };
 
 /** Accounts that may sign in and stay signed in; suspended and deleted ones may not. */
 export const SIGN_IN_STATUSES: readonly AuthUser['status'][] = ['pending_profile', 'active'];
@@ -42,6 +43,12 @@ export const SIGN_IN_STATUSES: readonly AuthUser['status'][] = ['pending_profile
 // Two tabs refreshing at once: the loser presents a token rotated a moment ago. Inside this
 // window that is a plain 401 (it retries with the cookie the winner set); after it, theft
 const REUSE_GRACE_SEC = 10;
+
+// Admins can change a campus's setup (platform admins every campus's), so a stolen admin cookie
+// must stop working the same day: their sign-in ends 12 hours after the code was entered and
+// refreshing never extends it. Everyone else slides 30 days, so a phone in daily use stays signed in
+const ADMIN_SESSION_ENDS = sql`now() + interval '12 hours'`;
+const SLIDING_SESSION_ENDS = sql`now() + interval '30 days'`;
 
 type RevokeReason = NonNullable<typeof authSession.$inferSelect.revokeReason>;
 
@@ -75,11 +82,12 @@ export class SessionService {
     ipHash: string,
     userAgent: string | undefined,
   ): Promise<SessionTokens> {
-    return this.issue(tx, user, {
-      familyId: randomUUID(),
-      ipHash,
-      userAgent: userAgent?.slice(0, 200) ?? null,
-    });
+    return this.issue(
+      tx,
+      user,
+      { familyId: randomUUID(), ipHash, userAgent: userAgent?.slice(0, 200) ?? null },
+      isAdminRole(user.role) ? ADMIN_SESSION_ENDS : SLIDING_SESSION_ENDS,
+    );
   }
 
   /** New tokens for a live refresh token, or undefined (401) for anything else. */
@@ -98,6 +106,7 @@ export class SessionService {
           user: userColumns,
           id: authSession.id,
           familyId: authSession.familyId,
+          expiresAt: authSession.expiresAt,
           ipHash: authSession.ipHash,
           userAgent: authSession.userAgent,
           rotated: sql<boolean>`${authSession.rotatedAt} is not null`,
@@ -137,12 +146,18 @@ export class SessionService {
         .update(authSession)
         .set({ rotatedAt: sql`now()` })
         .where(eq(authSession.id, row.id));
-      // The child keeps the parent's family, IP hash and user agent (where the device signed in)
-      return this.issue(tx, row.user, {
-        familyId: row.familyId,
-        ipHash: row.ipHash,
-        userAgent: row.userAgent,
-      });
+      // The child keeps the parent's family, IP hash and user agent (where the device signed in).
+      // An admin's child keeps the parent's end, never later than 12 hours from now: a family
+      // that started before the role did (a session from before this rule, a role set in psql)
+      // gets cut to 12 hours instead of keeping 30 days. Everyone else slides another 30 days
+      return this.issue(
+        tx,
+        row.user,
+        { familyId: row.familyId, ipHash: row.ipHash, userAgent: row.userAgent },
+        isAdminRole(row.user.role)
+          ? sql`least(${row.expiresAt}, ${ADMIN_SESSION_ENDS})`
+          : SLIDING_SESSION_ENDS,
+      );
     });
   }
 
@@ -250,11 +265,13 @@ export class SessionService {
     return revoked > 0;
   }
 
-  // One new auth_session row and the tokens that point at it
+  // One new auth_session row and the tokens that point at it. expiresAt is SQL so it uses the
+  // database clock, the same one the 30-day CHECK compares against
   private async issue(
     tx: Transaction,
     user: AuthUser,
     device: { familyId: string; ipHash: string; userAgent: string | null },
+    expiresAt: SQL,
   ): Promise<SessionTokens> {
     const refreshToken = makeRefreshToken(user.campusId);
 
@@ -267,11 +284,9 @@ export class SessionService {
         tokenHash: hashRefreshToken(refreshToken),
         ipHash: device.ipHash,
         userAgent: device.userAgent,
-        // The same clock and interval the 30-day check uses, so it can never land past it.
-        // Every refresh slides it: a device in use stays signed in
-        expiresAt: sql`now() + interval '30 days'`,
+        expiresAt,
       })
-      .returning({ id: authSession.id });
+      .returning({ id: authSession.id, expiresAt: authSession.expiresAt });
 
     if (!row) {
       throw new Error('auth_session insert returned no row');
@@ -284,8 +299,19 @@ export class SessionService {
       role: user.role,
     });
 
-    return { accessToken, refreshToken };
+    return { accessToken, refreshToken, expiresAt: row.expiresAt };
   }
+}
+
+/**
+ * Signs a user out everywhere because their role changed. Runs in the transaction that changes
+ * the role, so the old sessions end exactly when the new role starts: a promoted student signs in
+ * again and gets an admin's 12-hour session, a demoted admin keeps no admin cookie.
+ * A plain function, not a method, so the admin:grant CLI can use it without SessionService's
+ * JWT config
+ */
+export async function endSessionsForRoleChange(tx: Transaction, userId: string): Promise<void> {
+  await revoke(tx, [eq(authSession.userId, userId)], 'role_changed');
 }
 
 /**
