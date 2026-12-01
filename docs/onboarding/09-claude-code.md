@@ -18,15 +18,22 @@ the rules apply whether code is written by you or by it.
 
 ## Commands
 
-| Command           | What it does                                                                                | When                          |
-| ----------------- | ------------------------------------------------------------------------------------------- | ----------------------------- |
-| `/verify`         | Runs format, lint, typecheck, test, build (and e2e when the API changed); a pass/fail table | After you change code         |
-| `/review`         | Runs the reviewers that fit your changes and merges their findings                          | After `/verify` is green      |
-| `/pr`             | Drafts the PR title and body from the template                                              | When your branch is committed |
-| `/explain`        | Writes an easy explanation of a file or concept into your `notes/`                          | When something is unclear     |
-| `/slice`          | Plans and builds one task: spec, tests first, code, checks                                  | Starting a task               |
-| `/prime`, `/wrap` | Start-of-session briefing and end-of-session wrap-up                                        | Each session                  |
-| `/new-adr`        | Writes an Architecture Decision Record                                                      | Rarely; ask Ashfak first      |
+| Command           | What it does                                                                                | When                           |
+| ----------------- | ------------------------------------------------------------------------------------------- | ------------------------------ |
+| `/verify`         | Runs format, lint, typecheck, test, build (and e2e when the API changed); a pass/fail table | After you change code          |
+| `/review`         | Runs the reviewers that fit your changes and merges their findings                          | After `/verify` is green       |
+| `/pr`             | Drafts the PR title and body from the template                                              | When your branch is committed  |
+| `/explain`        | Writes an easy explanation of a file or concept into your `notes/`                          | When something is unclear      |
+| `/slice`          | Plans and builds one task: spec, tests first, code, checks                                  | Starting a task                |
+| `/prime`, `/wrap` | Start-of-session briefing and end-of-session wrap-up                                        | Each session                   |
+| `/new-adr`        | Writes an Architecture Decision Record                                                      | Rarely; ask Ashfak first       |
+| `/feature`        | Runs the design agents for a feature (PRD → architecture → contracts → review → slices)     | Before a feature's first slice |
+| `/design-review`  | Re-runs the independent design review on a feature folder                                   | After design documents change  |
+| `/report`         | Drafts a feature report, the final report, or private viva questions                        | Near a release or the viva     |
+
+The design agents and how they work together are described in the
+[company handbook](../company/README.md). They write design documents only; a hook stops them
+from editing code.
 
 `/prime`, `/slice` and `/wrap` read and write a private `notes/` folder (git ignores it). To use
 them, create your own: `mkdir -p notes/slices notes/log` and a `notes/slices.md` with a table of

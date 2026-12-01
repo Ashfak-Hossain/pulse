@@ -10,6 +10,10 @@ Slice: $ARGUMENTS
 
 - Look up the slice in `notes/slices.md`. If it is a new title, propose the next free id, an owner
   and where it fits in the order, and ask before adding the row.
+- If the slice belongs to a feature in `docs/features/` (search the `13-delivery-plan.md` files
+  for its id), that plan's slice section is the spec's source: copy its goal, scope, tests (TC
+  ids) and acceptance checks, and read only the feature documents it links. Don't redesign what a
+  gate already approved; raise a change request in the feature's `status.md` instead.
 - If `notes/slices/<id>-<kebab-name>.md` does not exist, draft it from
   `template.md` (next to this skill). Read only the docs and code the slice touches.
 - Check its dependencies in `notes/slices.md` are `done`; if not, stop and say which.
@@ -20,7 +24,8 @@ Show the plan: files to create or change (and which come from a generator), test
 commands to run, open decisions (with a recommendation each), and the estimated changed lines
 of non-test code (must stay under ~400; tests do not count; one PR per slice, split only if
 the code itself is too big to review). For each file, ask **who writes it** — Ashfak
-or Claude. **Stop and wait for approval.**
+or Claude (or the assigned teammate) — and record the answer in the spec and, for a feature's
+slice, in the Author column of its `status.md`. **Stop and wait for approval.**
 
 ## 3. Build
 
