@@ -8,6 +8,9 @@ Keep every update short and factual. Only record what was actually verified.
 
 1. **`notes/slices.md`** (private board): set each touched slice's status, branch and PR.
    A slice is `done` only when its PR is merged.
+   If a touched slice belongs to a feature (its `docs/features/F*/status.md` Slices table), update
+   that row too (author, branch, PR, status) and the `Next:` line. These files are public: no
+   private notes in them.
 2. **`notes/progress.md`** (private): rewrite "Now" (≤5 lines), "Next", "Blockers"; move
    finished slices to "Done" with their commit. Keep the file under ~60 lines.
 3. **`notes/log/<YYYY-MM>.md`**: append one entry:
