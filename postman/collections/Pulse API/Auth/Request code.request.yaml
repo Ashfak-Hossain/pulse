@@ -14,8 +14,10 @@ body:
 scripts:
   - type: beforeRequest
     code: |-
-      // A fresh address per send: Verify code reads it, and isNew is true on the first verify
-      pm.environment.set('otpEmail', `postman-${Date.now().toString(36)}@student.aiub.edu`);
+      // signInEmail signs in an account that already exists (an admin made with admin:grant).
+      // Otherwise a fresh address per send, so isNew is true on the first verify
+      const pinned = pm.environment.get('signInEmail');
+      pm.environment.set('otpEmail', pinned || `postman-${Date.now().toString(36)}@student.aiub.edu`);
     language: text/javascript
   - type: afterResponse
     code: |-
