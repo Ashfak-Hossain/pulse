@@ -75,6 +75,26 @@ describe('breakingChanges', () => {
     expect(breakingChanges(v1, next)).toEqual(['$.id: type or format changed']);
   });
 
+  it('allows an enum to gain a value', () => {
+    const old: JsonSchema = { type: 'string', enum: ['student', 'campus_admin'] };
+    const next: JsonSchema = {
+      type: 'string',
+      enum: ['student', 'campus_admin', 'platform_admin'],
+    };
+    expect(breakingChanges(old, next)).toEqual([]);
+  });
+
+  it('flags an enum that lost a value, even when it gained another', () => {
+    const old: JsonSchema = { type: 'string', enum: ['student', 'campus_admin'] };
+    const next: JsonSchema = { type: 'string', enum: ['student', 'platform_admin'] };
+    expect(breakingChanges(old, next)).toEqual(['$: enum value campus_admin removed']);
+  });
+
+  it('flags a field that stopped being an enum', () => {
+    const old: JsonSchema = { type: 'string', enum: ['student'] };
+    expect(breakingChanges(old, { type: 'string' })).toEqual(['$: type or format changed']);
+  });
+
   it('ignores a rewritten library regex when the format is unchanged', () => {
     const old: JsonSchema = { type: 'string', format: 'uuid', pattern: '^old$' };
     expect(breakingChanges(old, { ...old, pattern: '^new$' })).toEqual([]);

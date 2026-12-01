@@ -111,6 +111,15 @@ describe('routeFor', () => {
     expect(routeFor(event)).toEqual({ topic: 'profiles', key: nusratProfile.userId });
   });
 
+  // Added in place (ADR 0014): every role a user can hold, platform_admin included
+  it('accepts a ProfileChanged for a platform admin, and refuses a role nobody defined', () => {
+    const admin = { ...nusratProfile, role: 'platform_admin' as const };
+    expect(createEvent('ProfileChanged', admin, meta).payload.role).toBe('platform_admin');
+    // As untyped input would arrive: the compiler refuses the value, the schema must too
+    const unknownRole = { ...nusratProfile, role: 'root' } as unknown as typeof nusratProfile;
+    expect(() => createEvent('ProfileChanged', unknownRole, meta)).toThrow();
+  });
+
   it('accepts a ProfileChanged before preferences exist, and refuses a home that is not a cell', () => {
     const bare = {
       ...nusratProfile,
