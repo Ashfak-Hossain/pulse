@@ -1,5 +1,5 @@
 $kind: http-request
-description: Swaps a right code for the user, creating it on the first sign-in (isNew true). A code works once; every failure is the same 400. Paste the code from the API log as otpCode first.
+description: Swaps a right code for the user, creating it on the first sign-in (isNew true). With signInEmail set it checks that the account already existed (isNew false) instead. A code works once; every failure is the same 400. Paste the code from the API log as otpCode first.
 url: "{{baseUrl}}/auth/otp/verify"
 method: POST
 headers:
@@ -20,13 +20,21 @@ scripts:
         pm.expect(Object.keys(body).sort()).to.eql(['isNew', 'user']);
         pm.expect(Object.keys(body.user).sort()).to.eql(['campusId', 'email', 'id', 'role', 'status']);
       });
-      pm.test('is a new student for the address that asked', () => {
-        const body = pm.response.json();
-        pm.expect(body.isNew).to.equal(true);
-        pm.expect(body.user.email).to.equal(pm.environment.get('otpEmail'));
-        pm.expect(body.user.role).to.equal('student');
-        pm.expect(body.user.status).to.equal('pending_profile');
-      });
+      if (pm.environment.get('signInEmail')) {
+        pm.test('is the existing account for signInEmail', () => {
+          const body = pm.response.json();
+          pm.expect(body.isNew).to.equal(false);
+          pm.expect(body.user.email).to.equal(pm.environment.get('signInEmail'));
+        });
+      } else {
+        pm.test('is a new student for the address that asked', () => {
+          const body = pm.response.json();
+          pm.expect(body.isNew).to.equal(true);
+          pm.expect(body.user.email).to.equal(pm.environment.get('otpEmail'));
+          pm.expect(body.user.role).to.equal('student');
+          pm.expect(body.user.status).to.equal('pending_profile');
+        });
+      }
       pm.test('sets both session cookies, hidden from page scripts', () => {
         pm.expect(pm.cookies.has('pulse_at')).to.equal(true);
         const setCookie = pm.response.headers.filter((h) => h.key.toLowerCase() === 'set-cookie').map((h) => h.value);
