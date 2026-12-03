@@ -32,7 +32,7 @@ services:
     mem_limit: 512m
 
   redis:
-    image: redis:8.10-alpine
+    image: redis:8.12-alpine
     profiles: [core]
     # Cache only: losing it on restart is fine, so no snapshots; cap memory and evict LRU keys
     command:
