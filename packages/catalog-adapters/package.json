@@ -24,7 +24,7 @@
     "@pulse/contracts": "workspace:*",
     "fflate": "^0.8.3",
     "read-excel-file": "^9.3.20",
-    "saxen": "^12.0.0",
+    "saxen": "^12.0.1",
     "zod": "catalog:"
   }
 }
