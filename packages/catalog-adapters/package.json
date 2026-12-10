@@ -18,13 +18,13 @@
   "devDependencies": {
     "typescript": "catalog:",
     "vitest": "catalog:",
-    "write-excel-file": "^4.1.1"
+    "write-excel-file": "^4.1.7"
   },
   "dependencies": {
     "@pulse/contracts": "workspace:*",
     "fflate": "^0.8.3",
-    "read-excel-file": "^9.3.20",
-    "saxen": "^12.0.0",
+    "read-excel-file": "^9.3.24",
+    "saxen": "^12.0.1",
     "zod": "catalog:"
   }
 }
