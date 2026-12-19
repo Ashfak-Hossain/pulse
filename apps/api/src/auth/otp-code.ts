@@ -5,6 +5,9 @@ const HASH_BYTES = 32;
 const CODE_DIGITS = 6;
 const CODE_SPACE = 10 ** CODE_DIGITS; // codes are 000000..999999
 
+/** How long a code can be used. The email tells the reader the same number. */
+export const CODE_TTL_SEC = 600;
+
 /** Two keys from one OTP_PEPPER: one for code hashes, one for IP hashes and rate-limit keys. */
 export type OtpKeys = {
   readonly codeKey: Buffer;

@@ -1,4 +1,4 @@
-import type { INestApplication } from '@nestjs/common';
+import { type INestApplication, Logger } from '@nestjs/common';
 import { Test } from '@nestjs/testing';
 import { apiErrorSchema, otpRequestAcceptedSchema, otpVerifyResultSchema } from '@pulse/contracts';
 import { appUser, campus, createDb, emailOtp, eq, sql, withCampus, type Database } from '@pulse/db';
@@ -45,10 +45,13 @@ describe('Sign-in with an email code over HTTP', () => {
   // What the mailer was asked to send, newest last
   const sent: { email: string; code: string }[] = [];
 
+  // Set by the test about a broken mail server
+  let mailFailure: (() => Error | Promise<Error>) | undefined;
+
   const mailer: OtpMailer = {
-    send: (email, code) => {
+    send: async (email, code) => {
+      if (mailFailure) throw await mailFailure();
       sent.push({ email, code });
-      return Promise.resolve();
     },
   };
 
@@ -112,6 +115,7 @@ describe('Sign-in with an email code over HTTP', () => {
   beforeEach(async () => {
     await redis.flushdb();
     sent.length = 0;
+    mailFailure = undefined;
   });
 
   afterAll(async () => {
@@ -179,6 +183,44 @@ describe('Sign-in with an email code over HTTP', () => {
 
       await clearCounts('otp-request-ip');
       for (let i = 0; i < 5; i++) await requestCode(victim).expect(202);
+    });
+
+    it('answers 503 when the email cannot be sent, and logs the reason without the address', async () => {
+      const email = newEmail();
+      const logged = vi.spyOn(Logger.prototype, 'error');
+      mailFailure = () =>
+        Object.assign(new Error(`450 <${email}> try later`), { responseCode: 450 });
+      const res = await requestCode(email).expect(503);
+      expect(apiErrorSchema.parse(res.body).message).toBe('Service Unavailable');
+      const lines = logged.mock.calls.flat().map(String);
+      logged.mockRestore();
+      expect(lines).toContain('Sign-in code not sent: SMTP 450');
+      expect(lines.join('\n')).not.toContain(email);
+
+      // Failed sends cost nothing: after more of them than the hourly limit, the next one works
+      for (let i = 0; i < 5; i++) await requestCode(email).expect(503);
+      mailFailure = undefined;
+      await verify(email, await codeFor(email)).expect(200);
+    });
+
+    // Without this, 503 or 202 would tell a stranger which student addresses exist
+    it('answers the usual 202 when the mail server says the mailbox does not exist', async () => {
+      mailFailure = () =>
+        Object.assign(new Error('no such user'), { command: 'RCPT TO', responseCode: 550 });
+      const res = await requestCode(newEmail()).expect(202);
+      expect(res.body).toEqual({ expiresInSec: 600 });
+    });
+
+    it('keeps the limit working when the hour ends during a failed send', async () => {
+      const email = newEmail();
+      mailFailure = async () => {
+        await redis.flushdb();
+        return new Error('mail server down');
+      };
+      await requestCode(email).expect(503);
+      mailFailure = undefined;
+      for (let i = 0; i < 5; i++) await requestCode(email).expect(202);
+      await requestCode(email).expect(429);
     });
 
     it.each([

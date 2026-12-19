@@ -13,6 +13,13 @@ const required = {
   JWT_SECRET: jwtSecret,
   APP_ORIGIN: 'http://localhost:3000',
 };
+const production = {
+  ...required,
+  NODE_ENV: 'production',
+  REFRESH_COOKIE_PATH: '/api/auth',
+  SMTP_URL: 'smtps://pulse:fake-test-pw@smtp.example.com:465',
+  MAIL_FROM: 'noreply@pulse.test',
+};
 
 describe('validateEnv', () => {
   it('accepts a minimal environment and fills the defaults', () => {
@@ -138,10 +145,7 @@ describe('validateEnv', () => {
   });
 
   it('wants REFRESH_COOKIE_PATH set in production, where the browser goes through Caddy', () => {
-    const production = { ...required, NODE_ENV: 'production' };
-    expect(() => validateEnv(production)).toThrow(/REFRESH_COOKIE_PATH/);
-    // Still refused for the missing mailer, but no longer for the cookie path
-    expect(() => validateEnv({ ...production, REFRESH_COOKIE_PATH: '/api/auth' })).not.toThrow(
+    expect(() => validateEnv({ ...production, REFRESH_COOKIE_PATH: undefined })).toThrow(
       /REFRESH_COOKIE_PATH/,
     );
   });
@@ -155,9 +159,21 @@ describe('validateEnv', () => {
     expect(() => validateEnv({ ...required, JWT_SECRET: 'x'.repeat(42) })).toThrow(/JWT_SECRET/);
   });
 
-  // The only OTP mailer writes codes to the log; production must wait for the email one
-  it('refuses NODE_ENV=production while codes only go to the log', () => {
-    expect(() => validateEnv({ ...required, NODE_ENV: 'production' })).toThrow(/NODE_ENV/);
+  it('boots in production with a mail server', () => {
+    expect(validateEnv(production)).toMatchObject(production);
+  });
+
+  // Without one, sign-in codes would go to the production log
+  it('refuses production without a mail server', () => {
+    expect(() => validateEnv({ ...production, SMTP_URL: undefined, MAIL_FROM: undefined })).toThrow(
+      /SMTP_URL/,
+    );
+  });
+
+  it.each(['SMTP_URL', 'MAIL_FROM'])('refuses a mail server setup without %s', (key) => {
+    expect(() => validateEnv({ ...production, NODE_ENV: 'test', [key]: undefined })).toThrow(
+      /MAIL_FROM: must be set together/,
+    );
   });
 
   it('never puts the pepper in the error', () => {

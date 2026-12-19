@@ -13,15 +13,15 @@ sequenceDiagram
   participant W as Web
   participant A as API
   participant DB as PostgreSQL
-  participant M as Mail job
+  participant M as Mail server
   U->>W: enters campus email
   W->>A: POST /auth/otp/request
   A->>A: rate limit + bot check
   A->>DB: campus by email domain
   A->>DB: save hashed code (10 min)
-  A->>M: notify.email job
+  A->>M: the 6-digit code (SMTP)
   A-->>W: 202 (same for any email)
-  M-->>U: email with the 6-digit code
+  M-->>U: email with the code
   U->>W: types the code
   W->>A: POST /auth/otp/verify
   A->>DB: check hash, attempts, expiry
@@ -32,9 +32,12 @@ sequenceDiagram
   A-->>W: 200 + session cookies
 ```
 
-The OTP email is a job published straight from the handler: it is a command to one worker, not
-a domain fact, so the outbox rule (which is about Kafka) does not apply. If the publish fails,
-the handler returns 503 and the user asks again.
+The API sends this email itself instead of queueing a `notify.email` job. Jobs carry ids only and
+the database keeps only a hash of the code, so a worker could send it only if the plain code waited
+in RabbitMQ. The 10-minute retry would also land after the code expired. If the send fails, the API
+answers 503 and the user asks again; that try does not count toward the hourly limit per address.
+When the mail server says the mailbox does not exist, the answer stays 202, so nobody can test
+which addresses are real.
 
 ### A2. Catalog import (campus admin)
 

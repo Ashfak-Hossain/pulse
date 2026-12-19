@@ -1,5 +1,6 @@
 import { assertRestrictedRole } from '@pulse/db';
 import { topics } from '@pulse/events';
+import { createSmtpSender } from '@pulse/mail';
 import { validateEnv } from './config/env.js';
 import { createKafkaConsumer, createKafkaProducer } from './kafka/client.js';
 import { connectAndEnsureTopics } from './kafka/topics.js';
@@ -11,8 +12,7 @@ import {
   stopOnSignals,
   type Closer,
 } from './lifecycle.js';
-import { createMailer, createMailerDb } from './mailer/run.js';
-import { createSmtpSender } from './mailer/smtp.js';
+import { createMailer, createMailerDb, MAILER_SMTP } from './mailer/run.js';
 import { NOTIFIER } from './notifier/campus-created.js';
 import { createNotifierDb, runNotifier } from './notifier/run.js';
 import { connectRabbit } from './rabbit/client.js';
@@ -37,7 +37,7 @@ async function main(): Promise<void> {
   const relayDb = createWorkerDb(env.RELAY_DATABASE_URL, logger);
   const notifierDb = createNotifierDb(env.NOTIFIER_DATABASE_URL, logger);
   const mailerDb = createMailerDb(env.MAILER_DATABASE_URL, logger);
-  const smtp = createSmtpSender(env.SMTP_URL, env.MAIL_FROM);
+  const smtp = createSmtpSender(env.SMTP_URL, env.MAIL_FROM, MAILER_SMTP);
   const producer = createKafkaProducer(kafkaSettings);
   const consumer = createKafkaConsumer(kafkaSettings, NOTIFIER);
   const publisher = new JobPublisher({

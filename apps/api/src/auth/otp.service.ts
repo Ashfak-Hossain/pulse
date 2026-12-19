@@ -1,4 +1,10 @@
-import { BadRequestException, Inject, Injectable } from '@nestjs/common';
+import {
+  BadRequestException,
+  Inject,
+  Injectable,
+  Logger,
+  ServiceUnavailableException,
+} from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import type { OtpRequestAccepted, OtpVerifyResult } from '@pulse/contracts';
 import {
@@ -15,9 +21,11 @@ import {
   type Database,
   type Transaction,
 } from '@pulse/db';
+import { recipientRefused, smtpFailure } from '@pulse/mail';
 import type { Env } from '../config/env.js';
 import { DATABASE } from '../db/db.module.js';
 import {
+  CODE_TTL_SEC,
   deriveOtpKeys,
   hashCode,
   hashSubject,
@@ -29,7 +37,6 @@ import { OTP_MAILER, type OtpMailer } from './otp-mailer.js';
 import { type RateLimit, RateLimiter } from './rate-limiter.js';
 import { SessionService, SIGN_IN_STATUSES, type SessionTokens } from './session.service.js';
 
-const CODE_TTL_SEC = 600;
 // The email_otp CHECK allows attempts 0–5, so a code dies at exactly this many wrong tries
 const MAX_WRONG_TRIES = 5;
 
@@ -58,6 +65,7 @@ export type SignInResult = { body: OtpVerifyResult; tokens: SessionTokens };
 /** Email one-time-code sign-in: send a code, swap a right code for an app_user and a session. */
 @Injectable()
 export class OtpService {
+  private readonly logger = new Logger(OtpService.name);
   private readonly keys: OtpKeys;
 
   constructor(
@@ -70,7 +78,10 @@ export class OtpService {
     this.keys = deriveOtpKeys(config.get('OTP_PEPPER', { infer: true }));
   }
 
-  /** Same 202 whether or not the address can sign in, so nobody can probe for accounts. */
+  /**
+   * Same 202 whether or not the address can sign in, so nobody can probe for accounts. The one
+   * exception is a failed send (503, see sendCode).
+   */
   async request(email: string, ip: string): Promise<OtpRequestAccepted> {
     // Counted before the campus lookup: an unknown address spends the same limits, so a 429
     // never tells which addresses are real. IP first: a blocked IP must not keep spending the
@@ -92,9 +103,30 @@ export class OtpService {
         }),
       );
       // After the commit, so a code is never mailed for a row that was rolled back
-      await this.mailer.send(email, code);
+      await this.sendCode(email, code);
     }
     return { expiresInSec: CODE_TTL_SEC };
+  }
+
+  // A 503 tells the user to try again, instead of leaving them to wait for an email that never
+  // comes. It shows only that the domain belongs to a campus, which POST /campuses/lookup already
+  // tells anyone
+  private async sendCode(email: string, code: string): Promise<void> {
+    try {
+      await this.mailer.send(email, code);
+    } catch (error) {
+      // The label, not the error: a mail server's reply can quote the address
+      const { label } = smtpFailure(error);
+      if (recipientRefused(error)) {
+        // Still the usual 202: a 503 here would tell anyone which mailboxes exist
+        this.logger.warn(`Sign-in code refused by the mail server: ${label}`);
+        return;
+      }
+      this.logger.error(`Sign-in code not sent: ${label}`);
+      // Only the email's hit: the IP keeps its own, so a mail outage is no free pass to hammer this
+      await this.limiter.giveBack(LIMITS.requestPerEmail, this.hashedSubject('email', email));
+      throw new ServiceUnavailableException('The code could not be sent; try again shortly');
+    }
   }
 
   /** A right code signs in (and creates the user the first time). Every failure is one 400. */

@@ -1,6 +1,6 @@
 $kind: http-request
 name: Request code
-description: Asks for a sign-in code. The answer is the same 202 for every address, known or not, so nobody can probe for accounts. In development the code goes to the API log, not to email.
+description: Asks for a sign-in code. The answer is the same 202 for every address, known or not, so nobody can probe for accounts. The code arrives by email; in development that is Mailpit (http://127.0.0.1:8025). If the mail server is down the answer is 503.
 url: "{{baseUrl}}/auth/otp/request"
 method: POST
 headers:
