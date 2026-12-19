@@ -47,10 +47,10 @@ export default {
       from: { path: PURE, pathNot: TEST_FILE },
       to: {
         path: [
-          '^packages/(db|events|jobs|contracts|catalog-adapters|request-parser)/',
+          '^packages/(db|events|jobs|mail|contracts|catalog-adapters|request-parser)/',
           // An import that does not resolve yet keeps its written name
-          '^@pulse/(db|events|jobs|contracts|catalog-adapters|request-parser)',
-          '(^|node_modules/)(pg|drizzle-orm|amqplib|@platformatic/kafka)(/|$)',
+          '^@pulse/(db|events|jobs|mail|contracts|catalog-adapters|request-parser)',
+          '(^|node_modules/)(pg|drizzle-orm|amqplib|nodemailer|@platformatic/kafka)(/|$)',
         ],
       },
     },

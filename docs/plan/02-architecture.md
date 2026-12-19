@@ -90,6 +90,7 @@ packages/
   contracts/      Zod schemas for every API request/response + error shape
   events/         Kafka envelope, topics, event schemas, add-only baselines
   jobs/           RabbitMQ topology, job schemas, retry tiers
+  mail/           SMTP sender shared by the API (sign-in codes) and the email worker
   db/             Drizzle schema, migrations, withCampus(), test helpers
   matching/       pure: candidates, blossom, set partitioning, Clarke–Wright, LNS, seats, wait-or-go, DP noise
   money/          pure: largest remainder, Shapley, postings, balances, minimum transfers

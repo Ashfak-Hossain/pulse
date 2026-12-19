@@ -1,5 +1,5 @@
 $kind: http-request
-description: Swaps a right code for the user, creating it on the first sign-in (isNew true). With signInEmail set it checks that the account already existed (isNew false) instead. A code works once; every failure is the same 400. Paste the code from the API log as otpCode first.
+description: Swaps a right code for the user, creating it on the first sign-in (isNew true). With signInEmail set it checks that the account already existed (isNew false) instead. A code works once; every failure is the same 400. Run Read code first; it saves the code as otpCode.
 url: "{{baseUrl}}/auth/otp/verify"
 method: POST
 headers:
@@ -12,7 +12,7 @@ body:
 scripts:
   - type: afterResponse
     code: |-
-      pm.test('status is 200 (400: run Request code, paste the new code as otpCode)', () =>
+      pm.test('status is 200 (400: run Request code, then Read code)', () =>
         pm.response.to.have.status(200),
       );
       pm.test('has exactly the contract fields', () => {

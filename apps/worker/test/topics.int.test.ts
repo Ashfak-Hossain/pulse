@@ -67,7 +67,10 @@ describe('ensureTopics against Kafka 4.4', () => {
 
     await expect(connectAndEnsureTopics(connection, [spec], options)).resolves.toEqual([name]);
 
-    expect(await admin.listTopics()).toContain(name);
+    // Listed a moment after "created", as above
+    await vi.waitFor(async () => {
+      expect(await admin.listTopics()).toContain(name);
+    });
   });
 
   // Proves the real "already exists" error is recognised, not only the one the unit test builds

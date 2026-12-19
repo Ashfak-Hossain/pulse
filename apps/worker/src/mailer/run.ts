@@ -1,5 +1,6 @@
 import type { Database } from '@pulse/db';
 import { jobSpecs, queueFor } from '@pulse/jobs';
+import type { SmtpSettings } from '@pulse/mail';
 import { JobConsumer, PermanentJobError } from '../rabbit/consume.js';
 import { createWorkerDb } from '../shared/db.js';
 import type { BasicLogger } from '../shared/logger.js';
@@ -19,6 +20,14 @@ const DB_LIMITS = {
 export function createMailerDb(url: string, logger: Pick<BasicLogger, 'warn'>): Database {
   return createWorkerDb(url, logger, DB_LIMITS);
 }
+
+// A mail server that stops answering must fail the send (and the job retries), not hold one of
+// the queue's 10 slots for the OS timeout. Each step is below the claim lease in send-email.ts
+export const MAILER_SMTP: SmtpSettings = {
+  connectionTimeout: 10_000,
+  greetingTimeout: 10_000,
+  socketTimeout: 30_000,
+};
 
 export interface MailerOptions {
   deps: MailerDeps;

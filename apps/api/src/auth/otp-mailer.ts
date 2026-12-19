@@ -1,13 +1,13 @@
 import { Logger } from '@nestjs/common';
 
-/** Sends a sign-in code. A port, so real email replaces the log without touching sign-in. */
+/** Sends a sign-in code: by email (SmtpOtpMailer), or to the log when no mail server is set. */
 export type OtpMailer = {
   send(email: string, code: string): Promise<void>;
 };
 
 export const OTP_MAILER = Symbol('OTP_MAILER');
 
-/** Development and tests only (production is refused at boot): writes the code to the log. */
+/** Development and tests only: production does not boot without a mail server. */
 export class LogOtpMailer implements OtpMailer {
   private readonly logger = new Logger('OtpMailer');
 
