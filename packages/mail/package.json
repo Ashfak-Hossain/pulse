@@ -16,7 +16,7 @@
     "test": "vitest run"
   },
   "dependencies": {
-    "nodemailer": "^10.6.1"
+    "nodemailer": "^10.6.7"
   },
   "devDependencies": {
     "typescript": "catalog:",
