@@ -13,7 +13,7 @@ import {
   type Database,
 } from '@pulse/db';
 import { inject, vi } from 'vitest';
-import { emailsWithSubject } from './support/mailpit.js';
+import { emailsWithSubject, latestTextTo } from './support/mailpit.js';
 import { freePort, runCli, startApp, type LogLine, type RunningApp } from './support/processes.js';
 
 // Every state-changing request must come from the app's own origin (OriginGuard)
@@ -88,6 +88,8 @@ beforeAll(async () => {
     OTP_PEPPER: 'flow-e2e-otp-pepper-not-a-secret-0123456789ab',
     JWT_SECRET: 'flow-e2e-jwt-secret-not-a-secret-0123456789ab',
     APP_ORIGIN: appOrigin,
+    SMTP_URL: inject('smtpUrl'),
+    MAIL_FROM: 'noreply@pulse.test',
   });
   // The worker starts the notifier after Kafka topics and RabbitMQ are ready, so it is "ready"
   await Promise.all([
@@ -96,10 +98,7 @@ beforeAll(async () => {
   ]);
 });
 
-/**
- * Signs in over HTTP with the code the API logs outside production (no mailer before S80) and
- * returns the access cookie.
- */
+/** Signs in over HTTP with the code from the email in Mailpit and returns the access cookie. */
 async function signIn(email: string): Promise<string> {
   const from = api.lines.length;
   const post = (path: string, body: object) =>
@@ -109,8 +108,12 @@ async function signIn(email: string): Promise<string> {
       body: JSON.stringify(body),
     });
   expect((await post('/auth/otp/request', { email })).status).toBe(202);
-  const line = await api.waitForLine((l) => l.text.includes(`Sign-in code for ${email}`), from);
-  const code = /: (\d{6})/.exec(line.text)?.[1] ?? '';
+  // The API answers after the mail server took the email, so it is already there
+  const code = /^\d{6}$/m.exec((await latestTextTo(email)) ?? '')?.[0] ?? '';
+  // With a mail server set, neither the code nor the address may reach the log
+  expect(code).toMatch(/^\d{6}$/);
+  const logged = api.lines.slice(from).map((line) => line.text);
+  expect(logged.filter((text) => text.includes(email) || text.includes(code))).toEqual([]);
   const verified = await post('/auth/otp/verify', { email, code });
   expect(verified.status).toBe(200);
   const cookie = verified.headers.getSetCookie().find((c) => c.startsWith('pulse_at='));

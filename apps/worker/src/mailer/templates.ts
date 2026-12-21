@@ -1,12 +1,7 @@
 import { campus, eq, type Database } from '@pulse/db';
 import type { NotifyEmailPayload } from '@pulse/jobs';
+import type { EmailMessage } from '@pulse/mail';
 import { PermanentJobError } from '../rabbit/consume.js';
-
-export interface EmailMessage {
-  to: string;
-  subject: string;
-  text: string;
-}
 
 /**
  * The email for a job payload. Jobs carry ids only, so the content is loaded here, when the email

@@ -1,9 +1,9 @@
 import { randomUUID } from 'node:crypto';
 import { campus, createDb, emailDelivery, eq, sql } from '@pulse/db';
 import { createJob, type NotifyEmailJob } from '@pulse/jobs';
+import type { EmailMessage } from '@pulse/mail';
 import { inject } from 'vitest';
 import { sendEmailJob, type MailerDeps } from '../src/mailer/send-email.js';
-import type { EmailMessage } from '../src/mailer/templates.js';
 import { PermanentJobError } from '../src/rabbit/consume.js';
 
 const owner = createDb(inject('ownerUrl'));

@@ -1,13 +1,13 @@
 import { emailDelivery, eq, sql, type Database } from '@pulse/db';
 import type { NotifyEmailJob } from '@pulse/jobs';
+import { smtpFailure, type EmailMessage } from '@pulse/mail';
 import { randomUUID } from 'node:crypto';
 import { PermanentJobError } from '../rabbit/consume.js';
-import { smtpFailure } from './smtp.js';
-import { renderEmail, type EmailMessage } from './templates.js';
+import { renderEmail } from './templates.js';
 
 // How long a claim holds before another copy may take it over. Below the 1 min retry tier, so a
 // copy that crashed mid-send is picked up by its own retry. A send slower than this (each SMTP
-// step has its own timeout, smtp.ts) can be taken over and sent twice; 'sent-unmarked' shows it
+// step has its own timeout, run.ts) can be taken over and sent twice; 'sent-unmarked' shows it
 const CLAIM_LEASE_SECONDS = 55;
 
 export interface MailerDeps {

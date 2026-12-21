@@ -32,6 +32,9 @@ const envSchema = z
       .string()
       .regex(/^(\/[a-z0-9-]+)+$/, 'must look like /auth or /api/auth')
       .optional(),
+    // Sends sign-in codes. Left out, they go to the log instead (development and tests only)
+    SMTP_URL: z.url({ protocol: /^smtps?$/ }).optional(),
+    MAIL_FROM: z.email().optional(),
     // How many proxies in front of the API to believe about the caller's IP (X-Forwarded-For):
     // 0 = none, 1 = Caddy or the Next proxy, 2 = both, loopback = a proxy on this host. Trusting
     // more hops than really exist lets a client pick its own IP and dodge the per-IP limits
@@ -48,10 +51,13 @@ const envSchema = z
     path: ['REFRESH_COOKIE_PATH'],
     message: 'must be set in production (/api/auth behind Caddy)',
   })
-  // Codes only go to the log until the email mailer lands: never in production
-  .refine((env) => env.NODE_ENV !== 'production', {
-    path: ['NODE_ENV'],
-    message: 'production needs the email OTP mailer; codes only go to the log today',
+  .refine((env) => env.NODE_ENV !== 'production' || env.SMTP_URL !== undefined, {
+    path: ['SMTP_URL'],
+    message: 'must be set in production; without it sign-in codes go to the log',
+  })
+  .refine((env) => (env.SMTP_URL === undefined) === (env.MAIL_FROM === undefined), {
+    path: ['MAIL_FROM'],
+    message: 'must be set together with SMTP_URL',
   })
   .transform((env) => ({ ...env, REFRESH_COOKIE_PATH: env.REFRESH_COOKIE_PATH ?? '/auth' }));
 

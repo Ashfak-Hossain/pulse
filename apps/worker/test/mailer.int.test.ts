@@ -1,12 +1,11 @@
 import { randomUUID } from 'node:crypto';
 import { campus, createDb, emailDelivery, eq } from '@pulse/db';
 import { createJob, jobExchanges, jobQueues, jobTopology, type NotifyEmailJob } from '@pulse/jobs';
+import { createSmtpSender, type EmailMessage, type SmtpSender } from '@pulse/mail';
 import { connect, type ChannelModel, type ConfirmChannel } from 'amqplib';
 import { GenericContainer, Wait, type StartedTestContainer } from 'testcontainers';
 import { inject } from 'vitest';
-import { createMailer } from '../src/mailer/run.js';
-import { createSmtpSender, type SmtpSender } from '../src/mailer/smtp.js';
-import type { EmailMessage } from '../src/mailer/templates.js';
+import { createMailer, MAILER_SMTP } from '../src/mailer/run.js';
 import type { JobConsumer } from '../src/rabbit/consume.js';
 import { ensureTopology } from '../src/rabbit/topology.js';
 import { createVhost } from './support/rabbit.js';
@@ -32,6 +31,7 @@ beforeAll(async () => {
   smtp = createSmtpSender(
     `smtp://${mailpit.getHost()}:${mailpit.getMappedPort(1025)}`,
     'noreply@pulse.test',
+    MAILER_SMTP,
   );
   model = await connect(await createVhost(`mailer-${randomUUID().slice(0, 8)}`));
   await ensureTopology(model, jobTopology({ delayMs: { '10s': 100, '1m': 100, '10m': 100 } }));

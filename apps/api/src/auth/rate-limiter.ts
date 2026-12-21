@@ -4,6 +4,13 @@ import { RateLimitedException } from '../common/rate-limited.exception.js';
 
 const REDIS_TIMEOUT_MS = 1000;
 
+// Only a count above zero goes down. If the window ended since the hit, a plain DECR would leave a
+// negative count behind, with no expiry
+const GIVE_BACK = `
+if tonumber(redis.call('GET', KEYS[1]) or '0') > 0 then
+  redis.call('DECR', KEYS[1])
+end`;
+
 /** One fixed-window limit: at most `max` hits per subject in each `windowSec`. */
 export type RateLimit = {
   readonly name: string;
@@ -61,6 +68,16 @@ export class RateLimiter implements OnApplicationShutdown {
     }
     if (count > limit.max) {
       throw new RateLimitedException(typeof ttl === 'number' && ttl > 0 ? ttl : limit.windowSec);
+    }
+  }
+
+  /** Takes back one hit, for a request that failed through no fault of the caller. Never throws. */
+  async giveBack(limit: RateLimit, subject: string): Promise<void> {
+    try {
+      await this.redis.eval(GIVE_BACK, 1, `rl:${limit.name}:${subject}`);
+    } catch (error) {
+      const reason = error instanceof Error ? error.message : String(error);
+      this.logger.warn(`Rate limit hit not given back: ${reason}`);
     }
   }
 

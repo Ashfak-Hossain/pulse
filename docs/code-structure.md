@@ -52,7 +52,7 @@ new feature uses those names if it does those jobs. A feature with no loop has n
 | Code for one feature                       | That feature's folder, even if it looks reusable |
 | Code a second feature now needs too        | `shared/`, moved in the same change              |
 | Anything that talks to Kafka or RabbitMQ   | `kafka/` or `rabbit/`                            |
-| Pure logic other apps need too             | A package in `packages/`                         |
+| Code other apps need too                   | A package in `packages/`                         |
 | A calculation with no I/O (fares, pairing) | `packages/money`, `matching` or `geo`            |
 
 Do not put code in `shared/` "in case": code in the wrong folder is cheap to move later, and a

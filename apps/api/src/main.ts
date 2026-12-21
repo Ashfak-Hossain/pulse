@@ -8,8 +8,7 @@ import { configureApp } from './app.setup.js';
 
 const app = await NestFactory.create(AppModule);
 configureApp(app);
-// Runs onModuleDestroy / onApplicationShutdown on Ctrl+C or SIGTERM: closes the database pool now,
-// and the Kafka and RabbitMQ clients later
+// Runs onApplicationShutdown on Ctrl+C or SIGTERM: closes the database, Redis and mail connections
 app.enableShutdownHooks();
 
 // Already validated by ConfigModule, so PORT is a number and HOST has its default

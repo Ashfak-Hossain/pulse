@@ -57,11 +57,11 @@ this already for `PORT`, `HOST`, `DATABASE_URL`).
 | `MIGRATION_DATABASE_URL`                                                                 |                    |        |     | migration step only (owner `pulse`)                             |
 | `REDIS_URL`                                                                              | ✔                  | ✔      |     |                                                                 |
 | `KAFKA_BROKERS`                                                                          | ✔ (locations only) | ✔      |     |                                                                 |
-| `AMQP_URL`                                                                               | ✔ (OTP email)      | ✔      |     |                                                                 |
+| `AMQP_URL`                                                                               | ✔ (import jobs)    | ✔      |     |                                                                 |
 | `JWT_SECRET`, `JWT_KID`                                                                  | ✔                  |        |     | ≥ 32 random bytes                                               |
 | `OTP_PEPPER`, `IP_HASH_KEY`, `FILE_SIGNING_KEY`                                          | ✔                  | ✔      |     |                                                                 |
 | `VAPID_PUBLIC_KEY`, `VAPID_PRIVATE_KEY`, `VAPID_SUBJECT`                                 | ✔                  | ✔      |     |                                                                 |
-| `SMTP_URL`, `MAIL_FROM`                                                                  |                    | ✔      |     | Mailpit in dev                                                  |
+| `SMTP_URL`, `MAIL_FROM`                                                                  | ✔ (sign-in codes)  | ✔      |     | Mailpit in dev; the API needs both in production                |
 | `FILE_STORE`, `FILE_DIR` or `S3_ENDPOINT`, `S3_BUCKET`, `S3_ACCESS_KEY`, `S3_SECRET_KEY` | ✔                  | ✔      |     | `local` or `s3`                                                 |
 | `TURNSTILE_SECRET`                                                                       | ✔                  |        |     | flag `auth.turnstile`                                           |
 | `GEMINI_API_KEY`, `GEMINI_MODEL`                                                         |                    | ✔      |     | flag `ai.onboarding_agent`                                      |
