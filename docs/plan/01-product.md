@@ -84,7 +84,7 @@ AI, shuttles and the simulator. **Owner**: A = Ashfak, M2, M3.
 | --- | --------------------------------------------------------------------------------------------- | ---- | ----- | ------------- |
 | F18 | Go now: request any moment; going alone always offered                                        | 1    | M3    | requests      |
 | F19 | Plan for later: date, time, place, flexibility; repeat weekly                                 | 1    | M3    | requests      |
-| F20 | Structured request form (the non-AI path); request contract and place list (ADR 0012)         | 1    | M3    | requests      |
+| F20 | Map request form (pin or home → gate or meeting point → now or a time); place list (ADR 0013) | 1    | M3    | requests      |
 | F21 | Typed requests in English and Banglish: local model pre-fills the form (ADR 0012)             | 3    | A     | requests / ai |
 | F22 | Habit learning (statistical blend of own and campus average delay)                            | 2    | A     | forecast      |
 | F23 | Autopilot: daily suggested trips, one-tap confirm, skip a day                                 | 2    | M3    | requests      |
