@@ -5,9 +5,12 @@ import type {
   OtpVerifyResult,
 } from '@pulse/contracts';
 import { useMutation } from '@tanstack/react-query';
+import { toast } from 'sonner';
 import { api } from '@/lib/api';
+import { errorMessage } from '@/lib/error-message';
 import { loadPage } from '@/lib/load-page';
 import { nextPath } from '@/lib/next-path';
+import { tellOtherTabs } from '@/lib/other-tabs';
 
 /** The address belongs to no campus on Pulse. */
 export class UnknownCampusError extends Error {
@@ -34,6 +37,22 @@ export function useVerifyCode() {
   return useMutation({
     mutationFn: (body: OtpVerifyBody) => api<OtpVerifyResult>('POST', '/auth/otp/verify', body),
     // Here, not in the form: the cookies are set, so it must run even if the form has gone
-    onSuccess: () => loadPage(nextPath(window.location.search)),
+    onSuccess: () => {
+      tellOtherTabs();
+      loadPage(nextPath(window.location.search));
+    },
+  });
+}
+
+export function useSignOut() {
+  return useMutation({
+    mutationFn: () => api('POST', '/auth/sign-out'),
+    onSuccess: () => {
+      tellOtherTabs();
+      loadPage('/sign-in');
+    },
+    // Said clearly: on a shared computer, someone would walk away thinking it worked
+    onError: (error) =>
+      toast.error('You are still signed in', { description: errorMessage(error) }),
   });
 }

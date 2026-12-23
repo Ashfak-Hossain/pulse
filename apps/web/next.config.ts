@@ -18,6 +18,8 @@ const nextConfig: NextConfig = {
     },
   },
   poweredByHeader: false,
+  // Next's dev badge would cover the account button in the other corner
+  devIndicators: { position: 'top-left' },
   // Our own instructions are in .claude/, and Dependabot reports upgrades
   agentRules: false,
   experimental: { agentUpgrade: false },

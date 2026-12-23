@@ -40,8 +40,8 @@ using it again later ends the session, so requests share one refresh and tabs ta
 
 ## 3. Route map
 
-`(group)` folders are Next.js route groups (no URL segment). Guards run in `middleware.ts`
-(cookie present?) and in layouts (role from `/me`).
+`(group)` folders are Next.js route groups (no URL segment). Guards run in `proxy.ts`
+(cookie present? if not, `/continue` renews the sign-in or leads to `/sign-in`) and in layouts (`/me`).
 
 | URL                                                                                                                                     | Screen                                                                                    | Role          | Owner | Wave |
 | --------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------- | ------------- | ----- | ---- |
@@ -85,8 +85,8 @@ using it again later ends the session, so requests share one refresh and tabs ta
 apps/web/
   app/
     (public)/page.tsx, sign-in/
-    (app)/layout.tsx            # signed-in shell: bottom nav on mobile, sidebar on desktop
-    (app)/home/ go/ plan/ week/ trips/[id]/ wallet/ shuttle/ safety/ notifications/ settings/
+    (rider)/layout.tsx          # signed-in shell: bottom nav on mobile, sidebar on desktop
+    (rider)/home/ go/ plan/ week/ trips/[id]/ wallet/ shuttle/ safety/ notifications/ settings/
     (onboarding)/onboarding/…
     (operator)/operator/…
     (admin)/admin/…  (platform)/platform/…
