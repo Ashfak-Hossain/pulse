@@ -1,4 +1,4 @@
-import type { Metadata } from 'next';
+import type { Metadata, Viewport } from 'next';
 import localFont from 'next/font/local';
 import { Toaster } from '@pulse/ui/toaster';
 import { Providers } from './providers';
@@ -16,10 +16,13 @@ export const metadata: Metadata = {
   description: 'Share the ride to campus with people on your route and your timetable.',
 };
 
+// Without this an iPhone reports no space for its notch and home bar (the safe-area-inset values)
+export const viewport: Viewport = { viewportFit: 'cover' };
+
 export default function RootLayout({ children }: LayoutProps<'/'>) {
   return (
     <html lang="en" className={anek.variable}>
-      <body>
+      <body className="pr-[env(safe-area-inset-right)] pl-[env(safe-area-inset-left)]">
         <Providers>{children}</Providers>
         <Toaster />
       </body>

@@ -9,7 +9,7 @@ export default function SignInPage() {
   return (
     <div className="grid min-h-dvh lg:grid-cols-[17fr_19fr]">
       <main className="px-5 py-8 sm:px-18 sm:py-12">
-        <Logo className="text-[1.8rem]/none" />
+        <Logo className="flex h-8 text-[1.8rem]/none" />
         <div className="mt-14 max-w-105 lg:mt-37.5">
           <SignIn />
         </div>

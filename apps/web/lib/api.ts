@@ -21,10 +21,15 @@ export class ApiRequestError extends Error {
  * to the sign-in page. The type of the answer is trusted, not parsed: the contracts refuse unknown
  * fields, so parsing would break open tabs the day the API adds one.
  */
-export async function api<Answer>(method: string, path: string, body?: unknown): Promise<Answer> {
-  let response = await send(method, path, body);
+export async function api<Answer>(
+  method: string,
+  path: string,
+  body?: unknown,
+  init?: RequestInit,
+): Promise<Answer> {
+  let response = await send(method, path, body, init);
   if (response.status === 401 && (await refreshSession())) {
-    response = await send(method, path, body);
+    response = await send(method, path, body, init);
   }
   if (response.status === 401) {
     loadPage(signInPath(window.location.pathname + window.location.search));

@@ -57,8 +57,9 @@ export function CodeInput({ value, onChange, length = 6, className, ...props }: 
             className={cn(
               'grid h-16 flex-1 place-items-center rounded-control border-[1.5px] border-input bg-background text-[1.75rem] font-bold',
               'group-has-aria-invalid:border-destructive group-has-aria-invalid:ring-1 group-has-aria-invalid:ring-destructive',
-              // An outline, so it also shows on top of the red of a wrong code
-              index === active && 'outline-2 -outline-offset-2 outline-ring',
+              // Red after a wrong code too: one green box would look like one right digit
+              index === active &&
+                'outline-2 -outline-offset-2 outline-ring group-has-aria-invalid:outline-destructive',
             )}
           >
             {value[index]}

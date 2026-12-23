@@ -30,6 +30,7 @@ export function MenuItem({ className, ...props }: ComponentProps<typeof Dropdown
       className={cn(
         'flex h-11 cursor-pointer items-center gap-3 rounded-lg px-3 font-medium select-none',
         'data-highlighted:bg-accent data-highlighted:text-accent-foreground [&_svg]:size-5',
+        'data-disabled:pointer-events-none data-disabled:text-muted-foreground',
         className,
       )}
       {...props}

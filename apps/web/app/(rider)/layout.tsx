@@ -9,6 +9,9 @@ import { getMe } from '@/lib/server-api';
 /**
  * The frame around every signed-in page: a sidebar, or tabs at the bottom of a phone. The Suspense
  * parts need the request, so the rest is prebuilt and shows at once.
+ *
+ * A new page brings its own <main> with its padding, and a loading.tsx like the one in home/: the
+ * Loading here only shows on the first load, not when moving between pages.
  */
 export default function RiderLayout({ children }: LayoutProps<'/'>) {
   return (

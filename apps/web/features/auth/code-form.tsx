@@ -51,7 +51,9 @@ export function CodeForm({ sent, onSent, onChangeEmail }: CodeFormProps) {
         <div className="flex flex-col gap-2.5">
           <h1 className="text-4xl text-balance">Enter the code we sent</h1>
           <p id="code-hint" className="text-lg/6.5 wrap-break-word text-muted-foreground">
-            Look in the inbox of {sent.email}. The code works for {sent.minutes} minutes.
+            Look in the inbox of {/* One piece: the dashes in a student number are line breaks */}
+            <span className="inline-block max-w-full">{sent.email}.</span> The code works for{' '}
+            {sent.minutes} minutes.
           </p>
         </div>
         <Field>

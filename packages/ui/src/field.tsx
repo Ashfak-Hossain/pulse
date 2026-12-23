@@ -1,3 +1,4 @@
+import { CircleAlert } from 'lucide-react';
 import type { ComponentProps } from 'react';
 import { cn } from './cn';
 
@@ -19,8 +20,13 @@ export function FieldDescription({ className, ...props }: ComponentProps<'p'>) {
 export function FieldError({ className, children, ...props }: ComponentProps<'p'>) {
   if (!children) return null;
   return (
-    <p role="alert" className={cn('text-sm text-destructive', className)} {...props}>
-      {children}
+    <p
+      role="alert"
+      className={cn('flex items-start gap-1.5 text-sm text-destructive', className)}
+      {...props}
+    >
+      <CircleAlert aria-hidden="true" className="mt-px size-4.5 shrink-0" />
+      <span className="min-w-0">{children}</span>
     </p>
   );
 }
