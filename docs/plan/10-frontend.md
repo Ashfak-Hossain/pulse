@@ -5,20 +5,20 @@ Starts with the web shell (S40). Owners: **M2** (identity, money, admin, operato
 
 ## 1. Stack
 
-| Concern      | Choice                                                                                                        | Why                                                       |
-| ------------ | ------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------- |
-| Framework    | Next.js App Router (created with `create-next-app`, then trimmed)                                             | Routing, server components for static parts, PWA friendly |
-| Styling      | Tailwind CSS + shadcn/ui (components copied into `packages/ui`)                                               | Accessible primitives (Radix), full control               |
-| Server state | TanStack Query                                                                                                | Caching, retries, optimistic updates                      |
-| Forms        | react-hook-form + `@hookform/resolvers/zod` with `@pulse/contracts`                                           | One schema for client and server validation               |
-| API client   | Small typed `fetch` wrapper in `apps/web/lib/api.ts`; response parsed with the contract schema in development | Same types as the API; catches drift early                |
-| Realtime     | `socket.io-client`, one connection per tab, `useTripRoom(tripId)` hook                                        |                                                           |
-| Maps         | MapLibre GL + OpenFreeMap vector tiles (free, no key)                                                         | No paid map APIs                                          |
-| PWA          | Serwist (service worker), web manifest, Web Push                                                              | Installable; push on iPhone after "Add to Home Screen"    |
-| Grade report | `pdfjs-dist` in a Web Worker                                                                                  | The file never leaves the device (rule 9)                 |
-| Dates        | `date-fns` + `date-fns-tz` (campus timezone)                                                                  |                                                           |
-| QR           | `qrcode` (boarding pass), `@zxing/browser` (operator scan)                                                    |                                                           |
-| Tests        | Vitest + Testing Library (components), Playwright (e2e), axe (a11y)                                           |                                                           |
+| Concern      | Choice                                                                              | Why                                                       |
+| ------------ | ----------------------------------------------------------------------------------- | --------------------------------------------------------- |
+| Framework    | Next.js App Router (created with `create-next-app`, then trimmed)                   | Routing, server components for static parts, PWA friendly |
+| Styling      | Tailwind CSS + shadcn/ui (components copied into `packages/ui`)                     | Accessible primitives (Radix), full control               |
+| Server state | TanStack Query                                                                      | Caching, retries, optimistic updates                      |
+| Forms        | react-hook-form + `@hookform/resolvers/zod` with `@pulse/contracts`                 | One schema for client and server validation               |
+| API client   | Small typed `fetch` wrapper in `apps/web/lib/api.ts`, typed with `@pulse/contracts` | Same types as the API                                     |
+| Realtime     | `socket.io-client`, one connection per tab, `useTripRoom(tripId)` hook              |                                                           |
+| Maps         | MapLibre GL + OpenFreeMap vector tiles (free, no key)                               | No paid map APIs                                          |
+| PWA          | Serwist (service worker), web manifest, Web Push                                    | Installable; push on iPhone after "Add to Home Screen"    |
+| Grade report | `pdfjs-dist` in a Web Worker                                                        | The file never leaves the device (rule 9)                 |
+| Dates        | `date-fns` + `date-fns-tz` (campus timezone)                                        |                                                           |
+| QR           | `qrcode` (boarding pass), `@zxing/browser` (operator scan)                          |                                                           |
+| Tests        | Vitest for risky logic in `lib/`; each screen checked in a browser                  |                                                           |
 
 ## 2. How the browser reaches the API
 
@@ -35,7 +35,8 @@ via CORS in development only). Cookies work because `localhost:3000` and `localh
 same site. Production: one origin; Caddy routes `/api/*` and `/rt/*` to the API.
 
 Token refresh: the API client retries once on a 401 by calling `POST /api/auth/refresh`, then
-repeats the request; a second 401 sends the user to `/sign-in`.
+repeats the request; a second 401 sends the user to `/sign-in`. Each refresh token works once, and
+using it again later ends the session, so requests share one refresh and tabs take turns (Web Locks).
 
 ## 3. Route map
 
@@ -116,5 +117,5 @@ packages/ui/                    # shadcn components + Pulse tokens (colours, spa
   meeting point, "go now" or a time. No free-text box (ADR 0013).
 - "Go alone" is always one tap away (proposal promise).
 - Empty states are honest: "3 more people on your route unlock crews" (never fake users).
-- Accessibility: WCAG 2.1 AA, keyboard reachable, labels on every control, axe in CI.
+- Accessibility: WCAG 2.1 AA, keyboard reachable, labels on every control, each new screen checked with axe.
 - Offline: the shell and the last trip card load offline; actions queue only for chat.

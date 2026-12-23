@@ -90,6 +90,13 @@ export default {
       from: { path: `^apps/api/src/(?:${API_BASE})/` },
       to: { path: apiFeature },
     },
+    {
+      name: 'web-lib-never-imports-features',
+      comment: 'lib/ must stay usable by any page.',
+      severity: 'error',
+      from: { path: '^apps/web/lib/' },
+      to: { path: '^apps/web/(app|features)/' },
+    },
   ],
   options: {
     doNotFollow: { path: 'node_modules' },
