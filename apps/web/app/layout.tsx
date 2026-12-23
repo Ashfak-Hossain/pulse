@@ -1,6 +1,7 @@
 import type { Metadata } from 'next';
 import localFont from 'next/font/local';
 import { Toaster } from '@pulse/ui/toaster';
+import { Providers } from './providers';
 import './globals.css';
 
 // Anek Latin, served from our own files (fonts/OFL.txt is its licence)
@@ -19,7 +20,7 @@ export default function RootLayout({ children }: LayoutProps<'/'>) {
   return (
     <html lang="en" className={anek.variable}>
       <body>
-        {children}
+        <Providers>{children}</Providers>
         <Toaster />
       </body>
     </html>
