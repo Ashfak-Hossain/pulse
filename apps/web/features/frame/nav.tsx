@@ -48,7 +48,7 @@ export function BottomTabs() {
     <nav
       aria-label="Main"
       // The padding keeps the tabs above the iPhone's home bar
-      className="fixed inset-x-0 bottom-0 z-10 flex border-t bg-background pb-[env(safe-area-inset-bottom)] lg:hidden"
+      className="fixed inset-x-0 bottom-0 z-10 flex border-t bg-background pr-[env(safe-area-inset-right)] pb-[env(safe-area-inset-bottom)] pl-[env(safe-area-inset-left)] lg:hidden"
     >
       {TABS.map(({ href, label, Icon }) => (
         <Link

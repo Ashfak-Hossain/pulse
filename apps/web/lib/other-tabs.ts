@@ -10,11 +10,9 @@ export function tellOtherTabs(): void {
   pulseTabs().postMessage(null);
 }
 
-/** Runs when another tab did that. Returns how to stop listening. */
+/** Calls `run` when someone signs in or out in another tab. Returns how to stop listening. */
 export function onPersonChanged(run: () => void): () => void {
   const tabs = pulseTabs();
-  tabs.onmessage = run;
-  return () => {
-    tabs.onmessage = null;
-  };
+  tabs.addEventListener('message', run);
+  return () => tabs.removeEventListener('message', run);
 }

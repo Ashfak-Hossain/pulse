@@ -10,6 +10,18 @@ const nextConfig: NextConfig = {
   partialPrefetching: true,
   // One origin for the browser, so the session cookies just work. In production Caddy does this
   rewrites: () => Promise.resolve([{ source: '/api/:path*', destination: `${apiUrl}/:path*` }]),
+  // No other site may show our pages in a frame and trick people into clicking them. The API sends
+  // its own headers
+  headers: () =>
+    Promise.resolve([
+      {
+        source: '/((?!api/).*)',
+        headers: [
+          { key: 'Content-Security-Policy', value: "frame-ancestors 'none'" },
+          { key: 'X-Content-Type-Options', value: 'nosniff' },
+        ],
+      },
+    ]),
   // Ships TypeScript source, so Next compiles it with the app
   transpilePackages: ['@pulse/ui'],
   turbopack: {
@@ -18,7 +30,7 @@ const nextConfig: NextConfig = {
     },
   },
   poweredByHeader: false,
-  // Next's dev badge would cover the account button in the other corner
+  // At the bottom left, where it starts, Next's dev badge covers the account button
   devIndicators: { position: 'top-left' },
   // Our own instructions are in .claude/, and Dependabot reports upgrades
   agentRules: false,

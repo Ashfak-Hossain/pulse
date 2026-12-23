@@ -3,17 +3,19 @@
 import { cn } from '@pulse/ui/cn';
 import { Menu, MenuContent, MenuItem, MenuTrigger } from '@pulse/ui/menu';
 import { LogOut, UserRound } from 'lucide-react';
+import { useState } from 'react';
 import { useSignOut } from '@/features/auth/mutations';
 
 type AccountMenuProps = { name: string; detail: string; initials: string; pictureOnly: boolean };
 
 export function AccountMenu({ name, detail, initials, pictureOnly }: AccountMenuProps) {
+  const [open, setOpen] = useState(false);
   const signOut = useSignOut();
   // Stays busy after a success too, until the next page has loaded
   const busy = signOut.isPending || signOut.isSuccess;
 
   return (
-    <Menu>
+    <Menu open={open} onOpenChange={setOpen}>
       <MenuTrigger
         className={cn(
           'flex cursor-pointer items-center gap-2.5 text-left',
@@ -39,7 +41,14 @@ export function AccountMenu({ name, detail, initials, pictureOnly }: AccountMenu
         )}
       </MenuTrigger>
       <MenuContent align={pictureOnly ? 'end' : 'start'}>
-        <MenuItem disabled={busy} onSelect={() => signOut.mutate()}>
+        <MenuItem
+          disabled={busy}
+          onSelect={(event) => {
+            // Stays open, to show that it is working. Closed on a failure, or it covers the message
+            event.preventDefault();
+            signOut.mutate(undefined, { onError: () => setOpen(false) });
+          }}
+        >
           <LogOut aria-hidden="true" />
           {busy ? 'Signing out…' : 'Sign out'}
         </MenuItem>

@@ -46,13 +46,18 @@ export function useVerifyCode() {
 
 export function useSignOut() {
   return useMutation({
-    mutationFn: () => api('POST', '/auth/sign-out'),
+    // keepalive: finished even if the tab closes right after the click
+    mutationFn: () => api('POST', '/auth/sign-out', undefined, { keepalive: true }),
     onSuccess: () => {
       tellOtherTabs();
       loadPage('/sign-in');
     },
-    // Said clearly: on a shared computer, someone would walk away thinking it worked
+    // Stays until closed: on a shared computer, someone would walk away thinking it worked
     onError: (error) =>
-      toast.error('You are still signed in', { description: errorMessage(error) }),
+      toast.error('You are still signed in', {
+        description: errorMessage(error),
+        duration: Infinity,
+        closeButton: true,
+      }),
   });
 }

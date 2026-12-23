@@ -1,6 +1,6 @@
 import { Logo } from '@pulse/ui/logo';
 import type { Metadata } from 'next';
-import { Continue } from '@/features/auth/continue';
+import { RenewSignIn } from '@/features/auth/renew-sign-in';
 
 export const metadata: Metadata = { title: 'One moment' };
 
@@ -10,7 +10,7 @@ export default function ContinuePage() {
       <h1>
         <Logo />
       </h1>
-      <Continue />
+      <RenewSignIn />
     </main>
   );
 }

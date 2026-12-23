@@ -9,7 +9,7 @@ import { loadPage } from '@/lib/load-page';
 import { nextPath, signInPath } from '@/lib/next-path';
 
 /** Renews the sign-in, then returns to the page in `?next=`. */
-export function Continue() {
+export function RenewSignIn() {
   const { mutate, error } = useMutation({
     mutationFn: refreshSession,
     onSuccess: (signedIn) => {
