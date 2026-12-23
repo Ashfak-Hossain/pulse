@@ -92,7 +92,8 @@ catalog → search sections → preferences.
 | S39 | `@pulse/matching` 2: set-partition DP, Clarke–Wright + LNS, `planBatch`, explanations, booker                                 | A     | 1    | S34      |
 | S79 | API fixes before the web app: refresh cookie path behind `/api`, trust proxy, no-store, `GET /admin/terms`, PATCH preferences | A     | 1    | S29      |
 | S80 | Real OTP mailer: sign-in codes sent by email (Mailpit in dev)                                                                 | A     | 1    | S15, S28 |
-| S40 | Web shell: Next.js app, Tailwind, shadcn in `packages/ui`, API client, sign-in, onboarding (profile, home pin map)            | M2    | 1    | S29, S35 |
+| S40 | Web shell: Next.js app, Tailwind, shadcn in `packages/ui`, API client, sign-in                                                | M2    | 1    | S29, S35 |
+| S83 | Web: landing page with the campus list, `/register`; onboarding follows in its own slice                                      | A     | 1    | S40, S80 |
 | S41 | Calendar: admin events, class change reports + confirmations, `Class*` events                                                 | M2    | 1    | S30      |
 | S42 | Requests: `POST /requests` (go now, planned once), cancel, go-solo, `TripRequested` (feature F001)                            | M3    | 1    | S35      |
 | S54 | Staging: Dockerfiles, `compose.prod.yaml`, Caddy, topics/migrate one-shots, release workflow, runbook; first staging deploy   | A     | 1    | S40, S80 |

@@ -1,4 +1,5 @@
 import type { Me } from '@pulse/contracts';
+import { initials } from '@/lib/initials';
 import { getMe } from '@/lib/server-api';
 import { AccountMenu } from './account-menu';
 
@@ -23,9 +24,4 @@ export async function Account({ pictureOnly = false }: { pictureOnly?: boolean }
       pictureOnly={pictureOnly}
     />
   );
-}
-
-/** Empty for an account without a name yet. */
-export function initials({ firstName, lastName }: Pick<Me, 'firstName' | 'lastName'>): string {
-  return [firstName, lastName].map((name) => name?.at(0)?.toUpperCase() ?? '').join('');
 }

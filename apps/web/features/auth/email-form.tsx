@@ -1,10 +1,9 @@
 import { zodResolver } from '@hookform/resolvers/zod';
 import { otpRequestBodySchema } from '@pulse/contracts';
 import { Button } from '@pulse/ui/button';
-import { Field, FieldError, FieldLabel } from '@pulse/ui/field';
-import { Input } from '@pulse/ui/input';
-import { Mail } from 'lucide-react';
-import { useForm, type FieldError as EmailError } from 'react-hook-form';
+import Link from 'next/link';
+import { useForm } from 'react-hook-form';
+import { EmailField, emailMessage } from './email-field';
 import { sendCodeMessage } from './messages';
 import { useSendCode, type SentCode } from './mutations';
 
@@ -40,38 +39,16 @@ export function EmailForm({ email, onSent }: EmailFormProps) {
           We send a 6-digit code. There is no password to remember.
         </p>
       </div>
-      <Field>
-        <FieldLabel htmlFor="email">University email</FieldLabel>
-        <div className="relative">
-          <Mail
-            aria-hidden="true"
-            className="pointer-events-none absolute top-3.5 left-4 size-5 text-muted-foreground"
-          />
-          <Input
-            {...register('email')}
-            id="email"
-            type="email"
-            autoComplete="email"
-            autoFocus
-            placeholder="22-00000-1@student.aiub.edu"
-            className="pl-11.5"
-            aria-invalid={Boolean(problem)}
-            aria-describedby="email-problem"
-          />
-        </div>
-        <FieldError id="email-problem">{problem}</FieldError>
-      </Field>
+      <EmailField {...register('email')} problem={problem} />
       <Button type="submit" aria-disabled={sendCode.isPending}>
         {sendCode.isPending ? 'Sending…' : 'Send code'}
       </Button>
+      <p className="text-muted-foreground">
+        New to Pulse?{' '}
+        <Link href="/register" className="font-semibold text-primary hover:underline">
+          Create an account
+        </Link>
+      </p>
     </form>
   );
-}
-
-function emailMessage(error: EmailError | undefined): string | undefined {
-  if (!error) return undefined;
-  if (error.type === 'api') return error.message;
-  // The schema's own rule: student+1@ would be a second account in the same mailbox
-  if (error.type === 'custom') return 'Use your address without the + part.';
-  return 'Enter your full email, like 22-00000-1@student.aiub.edu.';
 }

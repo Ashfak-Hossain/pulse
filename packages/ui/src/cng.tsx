@@ -14,6 +14,8 @@ export type Rider = { initials: string; tone: keyof typeof TONES };
 type CngProps = Omit<ComponentProps<'svg'>, 'children'> & {
   /** The three passenger seats, left to right. An empty one is dashed. */
   seats: readonly [Rider | null, Rider | null, Rider | null];
+  /** Lighter paint, for a dark green background. */
+  onGreen?: boolean;
 };
 
 /**
@@ -21,7 +23,7 @@ type CngProps = Omit<ComponentProps<'svg'>, 'children'> & {
  * screen readers, so say the same thing in words beside it. The colours are the vehicle's own and
  * stay the same in dark mode, except the wheels, which would vanish into a dark page.
  */
-export function Cng({ seats, ...props }: CngProps) {
+export function Cng({ seats, onGreen = false, ...props }: CngProps) {
   return (
     <svg viewBox="0 0 260 300" aria-hidden="true" {...props}>
       <g className="fill-[light-dark(#0e2a22,#67877a)]">
@@ -31,10 +33,17 @@ export function Cng({ seats, ...props }: CngProps) {
       </g>
       <path
         d="M66 46C72 26 96 18 130 18s58 8 64 28l18 48c20 10 26 26 26 50v118c0 16-10 24-26 24H48c-16 0-26-8-26-24V144c0-24 6-40 26-50z"
-        fill="#08784a"
+        fill={onGreen ? '#0b8f59' : '#08784a'}
       />
       <path d="M76 52c14-9 94-9 108 0l12 34H64z" fill="#cfe6db" />
-      <rect x="36" y="150" width="188" height="122" rx="14" fill="#075c39" />
+      <rect
+        x="36"
+        y="150"
+        width="188"
+        height="122"
+        rx="14"
+        fill={onGreen ? '#08784a' : '#075c39'}
+      />
       <rect x="106" y="98" width="48" height="42" rx="12" fill="#0e2a22" />
       {SEATS_X.map((x, index) => (
         <Seat key={x} x={x} rider={seats[index] ?? null} />

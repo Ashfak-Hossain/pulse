@@ -19,6 +19,8 @@ const buttonVariants = cva(
           'border-[1.5px] border-input bg-secondary text-secondary-foreground hover:bg-muted',
         destructive:
           'border-[1.5px] border-destructive-border bg-background text-destructive hover:bg-danger hover:text-danger-foreground',
+        // For the yellow background, which stays yellow in dark mode
+        dark: 'bg-live-foreground text-white outline-live-foreground hover:bg-live-foreground/85',
         // Reads as a link, so it keeps no background when disabled either
         ghost:
           'text-primary hover:text-primary-hover hover:underline disabled:bg-transparent aria-disabled:bg-transparent',

@@ -129,6 +129,7 @@ export {
   genderSchema,
   meItemParamsSchema,
   meSchema,
+  personNameSchema,
   preferencesSchema,
   putPreferencesSchema,
   updatePreferencesSchema,
