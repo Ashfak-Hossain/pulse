@@ -1,0 +1,129 @@
+@import 'tailwindcss';
+
+/* Tailwind only scans the app that imports this file, so name our own components too */
+@source './';
+
+/*
+ * Pulse's look, from the Figma style guide: light value first, dark second. The names are shadcn's,
+ * so a component it generates picks up our colours. Dark follows the system for now. A toggle needs
+ * a rule here, such as :root[data-theme='dark'] { color-scheme: dark }: the build rewrites
+ * light-dark(), so setting the style from JavaScript does nothing.
+ */
+:root {
+  color-scheme: light dark;
+
+  --background: light-dark(#ffffff, #0b1d17);
+  --foreground: light-dark(#0e2a22, #e4efea);
+  --card: light-dark(#ffffff, #132b23);
+  --card-foreground: var(--foreground);
+  --popover: var(--card);
+  --popover-foreground: var(--foreground);
+
+  /* CNG green: main actions and routes */
+  --primary: light-dark(#08784a, #35b57c);
+  --primary-hover: light-dark(#075c39, #55c994);
+  --primary-foreground: light-dark(#ffffff, #06231a);
+  --secondary: var(--background);
+  --secondary-foreground: var(--foreground);
+
+  /* Mist: quiet panels. Moss: secondary text */
+  --muted: light-dark(#edf3f0, #17322a);
+  --muted-foreground: light-dark(#50655b, #a3b8ae);
+  --accent: light-dark(#e8efeb, #1f3d33);
+  --accent-foreground: light-dark(#3f544a, #c3d4cb);
+  --disabled: light-dark(#dfe8e3, #203a31);
+  --disabled-foreground: light-dark(#50655b, #a3b8ae);
+
+  --border: light-dark(#d3ded8, #2a473c);
+  /* Darker than the #afc1b8 in Figma, which is too pale to see the edge of a box (3:1 needed) */
+  --input: light-dark(#7f958a, #67877a);
+  --ring: var(--primary);
+
+  --destructive: light-dark(#b3261e, #f59a91);
+  --destructive-border: light-dark(#e3b4b0, #8a4a44);
+  --danger: light-dark(#fbe3e1, #4a1d1a);
+  --danger-foreground: light-dark(#8f1d17, #f7b8b2);
+  --success: light-dark(#d9eee3, #12402d);
+  --success-foreground: light-dark(#075c39, #9bddbb);
+
+  /* Hood yellow: only for something happening now, like a crew just found. Same in both themes */
+  --live: #ffc21a;
+  --live-foreground: #0e2a22;
+
+  --sidebar: light-dark(#0e2a22, #071510);
+  --sidebar-foreground: #c3d4cb;
+  --sidebar-accent: #1f4538;
+  --sidebar-accent-foreground: #ffffff;
+}
+
+@theme inline {
+  --color-background: var(--background);
+  --color-foreground: var(--foreground);
+  --color-card: var(--card);
+  --color-card-foreground: var(--card-foreground);
+  --color-popover: var(--popover);
+  --color-popover-foreground: var(--popover-foreground);
+  --color-primary: var(--primary);
+  --color-primary-hover: var(--primary-hover);
+  --color-primary-foreground: var(--primary-foreground);
+  --color-secondary: var(--secondary);
+  --color-secondary-foreground: var(--secondary-foreground);
+  --color-muted: var(--muted);
+  --color-muted-foreground: var(--muted-foreground);
+  --color-accent: var(--accent);
+  --color-accent-foreground: var(--accent-foreground);
+  --color-disabled: var(--disabled);
+  --color-disabled-foreground: var(--disabled-foreground);
+  --color-border: var(--border);
+  --color-input: var(--input);
+  --color-ring: var(--ring);
+  --color-destructive: var(--destructive);
+  --color-destructive-border: var(--destructive-border);
+  --color-danger: var(--danger);
+  --color-danger-foreground: var(--danger-foreground);
+  --color-success: var(--success);
+  --color-success-foreground: var(--success-foreground);
+  --color-live: var(--live);
+  --color-live-foreground: var(--live-foreground);
+  --color-sidebar: var(--sidebar);
+  --color-sidebar-foreground: var(--sidebar-foreground);
+  --color-sidebar-accent: var(--sidebar-accent);
+  --color-sidebar-accent-foreground: var(--sidebar-accent-foreground);
+
+  /* The app sets --font-anek with next/font */
+  --font-sans: var(--font-anek), ui-sans-serif, system-ui, sans-serif;
+
+  /* Card title, section title, page title. Body (base) and small (sm) match Tailwind's defaults */
+  --text-xl: 1.25rem;
+  --text-xl--line-height: 1.625rem;
+  --text-xl--font-weight: 600;
+  --text-2xl: 1.75rem;
+  --text-2xl--line-height: 2.125rem;
+  --text-2xl--letter-spacing: -0.3px;
+  --text-2xl--font-weight: 700;
+  --text-4xl: 2.5rem;
+  --text-4xl--line-height: 2.75rem;
+  --text-4xl--letter-spacing: -0.6px;
+  --text-4xl--font-weight: 700;
+
+  /* Buttons and inputs. Tags use md (6px), menu items lg (8px), cards 2xl (16px) */
+  --radius-control: 0.625rem;
+}
+
+@layer base {
+  /* outline-ring here, not on :focus-visible, or the ring fades in from the text colour */
+  * {
+    @apply border-border outline-ring;
+  }
+
+  body {
+    @apply bg-background text-foreground font-sans antialiased;
+  }
+
+  /* One focus mark for the keyboard everywhere; inputs draw their own */
+  :focus-visible {
+    outline-width: 2px;
+    outline-style: solid;
+    outline-offset: 2px;
+  }
+}

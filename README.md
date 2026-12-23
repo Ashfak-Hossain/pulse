@@ -60,6 +60,21 @@ Compose creates `pulse_app` only on an empty volume, so after pulling this chang
 
 `pulse_app` reads courses only inside `withCampus()`; only the owner can write them.
 
+## Web app
+
+`apps/web` is the Next.js app. `pnpm dev` starts it on http://localhost:3000 together with the API
+(after the API's first run, below). The browser only ever calls `/api/*` on port 3000, which Next.js
+passes on to the API, so cookies work as they do in production. To use another API, set `API_URL`
+in the shell or in `apps/web/.env.local` (Next.js does not read the root `.env`); the default is
+`http://127.0.0.1:4000`.
+
+In `.env`, `APP_ORIGIN` must be `http://localhost:3000` and `REFRESH_COOKIE_PATH` must be
+`/api/auth`. A wrong `APP_ORIGIN` makes every sign-in answer 403; a wrong `REFRESH_COOKIE_PATH`
+ends it after 15 minutes.
+
+Colours and components are in `packages/ui`. `pnpm dlx shadcn@latest add <name>`, run there, adds
+another one: change its `cn` import to `./cn`, and remove packages we already have or do not want.
+
 ## API
 
 First run: `cp .env.example .env`, `pnpm infra:up`, `pnpm --filter @pulse/db db:migrate`,
@@ -120,7 +135,8 @@ The collection lives in `postman/` as one YAML file per request (Postman Native 
 are reviewed in pull requests like code. Postman v12: open your workspace, connect it to this repo
 folder (Local View), pick the **Pulse local** environment and send requests. From the terminal,
 with the [Postman CLI](https://learning.postman.com/docs/postman-cli/postman-cli-installation/)
-installed and the API running: `pnpm api:postman`.
+installed and the API running: `pnpm api:postman`. Postman calls the API directly, so start it with
+`REFRESH_COOKIE_PATH=/auth` for this, not the web app's `/api/auth`.
 
 ## Commit messages
 

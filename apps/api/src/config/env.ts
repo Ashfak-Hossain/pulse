@@ -36,8 +36,9 @@ const envSchema = z
     SMTP_URL: z.url({ protocol: /^smtps?$/ }).optional(),
     MAIL_FROM: z.email().optional(),
     // How many proxies in front of the API to believe about the caller's IP (X-Forwarded-For):
-    // 0 = none, 1 = Caddy or the Next proxy, 2 = both, loopback = a proxy on this host. Trusting
-    // more hops than really exist lets a client pick its own IP and dodge the per-IP limits
+    // 0 = none, 1 = Caddy, 2 = two in a row, loopback = one on this host. The Next dev proxy does
+    // not count: it adds no caller IP and passes on the client's own header. Trusting more hops
+    // than really exist lets a client pick its own IP and dodge the per-IP limits
     TRUST_PROXY: z.union([z.literal('loopback'), z.coerce.number().int().min(0).max(2)]).default(0),
   })
   // One secret per job: a leaked pepper (it keys hashes stored in the database) must not sign tokens

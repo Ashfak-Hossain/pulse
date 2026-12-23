@@ -42,18 +42,23 @@ apps/api/src/
                    (only the files it needs: health/ has no service; auth/ has several)
                    A module uses another's exported service, e.g. CampusService.idBySlug
   common/ config/ db/  used across the app (common/ holds the Zod pipe and page cursors)
+
+apps/web/
+  app/             routes: what a page shows and which features it puts together
+
+packages/ui/src/   how things look: theme.css and components that know nothing about Pulse's data
 ```
 
 The relay and notifier both use `run.ts` to start and stop, and `loop.ts` to repeat their work. A
 new feature uses those names if it does those jobs. A feature with no loop has no `loop.ts`.
 
-| You are adding…                            | It goes in…                                      |
-| ------------------------------------------ | ------------------------------------------------ |
-| Code for one feature                       | That feature's folder, even if it looks reusable |
-| Code a second feature now needs too        | `shared/`, moved in the same change              |
-| Anything that talks to Kafka or RabbitMQ   | `kafka/` or `rabbit/`                            |
-| Code other apps need too                   | A package in `packages/`                         |
-| A calculation with no I/O (fares, pairing) | `packages/money`, `matching` or `geo`            |
+| You are adding…                            | It goes in…                                                 |
+| ------------------------------------------ | ----------------------------------------------------------- |
+| Code for one feature                       | That feature's folder, even if it looks reusable            |
+| Code a second feature now needs too        | `shared/` (`lib/` in the web app), moved in the same change |
+| Anything that talks to Kafka or RabbitMQ   | `kafka/` or `rabbit/`                                       |
+| Code other apps need too                   | A package in `packages/`                                    |
+| A calculation with no I/O (fares, pairing) | `packages/money`, `matching` or `geo`                       |
 
 Do not put code in `shared/` "in case": code in the wrong folder is cheap to move later, and a
 `shared/` full of one-user helpers tells a reader nothing.
