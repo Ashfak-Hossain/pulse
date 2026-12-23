@@ -35,9 +35,12 @@ export function hashCode(keys: OtpKeys, email: string, code: string): string {
   return hmacHex(keys.codeKey, `otp:${email}:${code}`);
 }
 
-/** A keyed hash of something that must not be stored raw: an IP address, a rate-limit subject. */
-export function hashSubject(keys: OtpKeys, subject: string): string {
-  return hmacHex(keys.subjectKey, subject);
+/** What is hashed. Part of the hash, so an IP and an email never give the same one. */
+export type SubjectKind = 'email' | 'ip' | 'email+ip';
+
+/** Redis keys and ip_hash hold only this keyed hash, never the address or the IP itself. */
+export function hashSubject(keys: OtpKeys, kind: SubjectKind, value: string): string {
+  return hmacHex(keys.subjectKey, `${kind}:${value}`);
 }
 
 /** Compares two hex hashes in constant time. Anything that is not a full hash is no match. */

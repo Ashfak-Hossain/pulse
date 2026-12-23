@@ -6,7 +6,7 @@ import { AdminCampusController } from './admin-campus.controller.js';
 @Module({
   controllers: [CampusController, AdminCampusController],
   providers: [CampusService],
-  // Course and catalog look campuses up by slug through it
+  // Course and catalog look campuses up by slug through it, sign-in by email domain
   exports: [CampusService],
 })
 export class CampusModule {}

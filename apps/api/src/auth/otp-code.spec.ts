@@ -1,4 +1,11 @@
-import { deriveOtpKeys, hashCode, hashSubject, makeCode, sameHash } from './otp-code.js';
+import {
+  deriveOtpKeys,
+  hashCode,
+  hashSubject,
+  makeCode,
+  sameHash,
+  type SubjectKind,
+} from './otp-code.js';
 
 const keys = deriveOtpKeys('ab'.repeat(32));
 const email = 'student@aiub.edu';
@@ -62,13 +69,15 @@ describe('hashCode', () => {
 
 describe('hashSubject', () => {
   it('is 64 hex characters and stable', () => {
-    expect(hashSubject(keys, 'ip:127.0.0.1')).toMatch(/^[0-9a-f]{64}$/);
-    expect(hashSubject(keys, 'ip:127.0.0.1')).toBe(hashSubject(keys, 'ip:127.0.0.1'));
+    expect(hashSubject(keys, 'ip', '127.0.0.1')).toMatch(/^[0-9a-f]{64}$/);
+    expect(hashSubject(keys, 'ip', '127.0.0.1')).toBe(hashSubject(keys, 'ip', '127.0.0.1'));
   });
 
   // Separate keys: an index hash can never be offered as a code hash
   it('differs from a code hash of the same text', () => {
-    expect(hashSubject(keys, `otp:${email}:004217`)).not.toBe(hashCode(keys, email, '004217'));
+    // Not a real kind: it makes both functions hash exactly the same text
+    const sameText = hashSubject(keys, 'otp' as SubjectKind, `${email}:004217`);
+    expect(sameText).not.toBe(hashCode(keys, email, '004217'));
   });
 });
 
