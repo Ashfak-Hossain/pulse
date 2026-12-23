@@ -190,6 +190,20 @@
       "when": 1796026201988,
       "tag": "0026_admin-roles-guards",
       "breakpoints": true
+    },
+    {
+      "idx": 27,
+      "version": "7",
+      "when": 1798057660508,
+      "tag": "0027_user-password",
+      "breakpoints": true
+    },
+    {
+      "idx": 28,
+      "version": "7",
+      "when": 1798057660982,
+      "tag": "0028_user-password-privileges",
+      "breakpoints": true
     }
   ]
 }

@@ -11,6 +11,7 @@ export {
   sectionMeeting,
   appUser,
   emailOtp,
+  userPassword,
   authSession,
   campusGate,
   zone,
