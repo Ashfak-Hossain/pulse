@@ -23,12 +23,23 @@ flowchart TB
   M1 --> M2["Matching 2: crews<br/>S39"]
   G --> RG["Road distances<br/>S33"]
   RQ["Requests<br/>S42"] --> MC["Matcher consumer<br/>S44"]
+  WS["Web shell S40<br/>+ mailer S80"] --> DP["Deploy to staging<br/>S54"]
+  DP --> MC
   M2 --> MC
   RG --> MC
   MC --> TR["Trip lifecycle<br/>S45"]
-  MC --> DP["Deploy to staging<br/>S54"]
   TR --> RT["Realtime chat<br/>and location S46"]
 ```
+
+Each wave ends in a **release gate**. Features reach staging as they merge; production waits
+for the gate. The checklist for each gate is written by the devops-sre agent and signed off by
+Ashfak ([company handbook](../company/README.md) §5).
+
+| Release | After wave | Exit checks                                                                                    |
+| ------- | ---------- | ---------------------------------------------------------------------------------------------- |
+| Alpha   | 1          | Core journey works on staging; Postman and e2e green against staging; one rollback rehearsed   |
+| Beta    | 2          | Backups with a tested restore; alerts and runbook; admin 2FA; pilot with real AIUB users       |
+| 1.0     | 3          | Simulator and fault-injection green; load target met; whole-system security review; production |
 
 ## 2. Slices by stage
 
@@ -83,23 +94,25 @@ catalog → search sections → preferences.
 | S80 | Real OTP mailer: sign-in codes sent by email (Mailpit in dev)                                                                 | A     | 1    | S15, S28 |
 | S40 | Web shell: Next.js app, Tailwind, shadcn in `packages/ui`, API client, sign-in, onboarding (profile, home pin map)            | M2    | 1    | S29, S35 |
 | S41 | Calendar: admin events, class change reports + confirmations, `Class*` events                                                 | M2    | 1    | S30      |
-| S42 | Requests: `POST /requests` (go now, planned), recurring plans, cancel, go-solo, `TripRequested`                               | M3    | 1    | S35      |
+| S42 | Requests: `POST /requests` (go now, planned once), cancel, go-solo, `TripRequested` (feature F001)                            | M3    | 1    | S35      |
+| S54 | Staging: Dockerfiles, `compose.prod.yaml`, Caddy, topics/migrate one-shots, release workflow, runbook; first staging deploy   | A     | 1    | S40, S80 |
 
-Hosting is decided before S54 ([11](11-quality-and-ops.md) §4.4).
+Hosting is decided before S54 ([11](11-quality-and-ops.md) §4.4). S54 comes this early on purpose: every
+later slice is then proven on a real deploy, not only on a laptop. Each wave's later services (worker
+consumers, realtime) are added to the staging deploy by the slice that introduces them.
 
 ### Stage 4 · crews, trips, first full journey
 
-| ID  | Slice                                                                                                                            | Owner | Wave | Dep.           |
-| --- | -------------------------------------------------------------------------------------------------------------------------------- | ----- | ---- | -------------- |
-| S44 | Matcher consumer: dirty campuses, 30 s batches, crews/trips/participants, `match_batch`, `TripProposed`                          | A     | 1    | S39, S42, S10b |
-| S45 | Trip lifecycle: confirm/decline/leave/late/board/start/arrive, scheduler (`next_action_at`), transitions log                     | A     | 1    | S44            |
-| S46 | Realtime: Socket.IO gateway + Redis adapter, fanout consumer (emitter), chat (`message`), live location (after ADR D18)          | A     | 1    | S45            |
-| S54 | Deploy-ready: Dockerfiles, `compose.prod.yaml`, Caddy, topics/migrate one-shots, release workflow, runbook; first staging deploy | A     | 1    | S44            |
-| S47 | Ledger 1: `shapleyShares`, `fareShares`, fare claims + votes, journal/postings with the deferred zero-sum trigger                | M2    | 2    | S45            |
-| S48 | Web: settings (profile, preferences, vehicles, contacts, sessions)                                                               | M2    | 1    | S40            |
-| S49 | Web: routine import (pdf.js in a worker, privacy test) + week view + class change report                                         | M3    | 1    | S38, S40, S41  |
-| S50 | Web: home, go now (outlook stub), plan, map request form (pickup pin, gate, now or a time; ADR 0013)                             | M3    | 1    | S42, S40       |
-| S55 | Web: crew card + trip screen (chat, MapLibre map, start/arrive)                                                                  | M3    | 1    | S45, S46       |
+| ID  | Slice                                                                                                                   | Owner | Wave | Dep.           |
+| --- | ----------------------------------------------------------------------------------------------------------------------- | ----- | ---- | -------------- |
+| S44 | Matcher consumer: dirty campuses, 30 s batches, crews/trips/participants, `match_batch`, `TripProposed`                 | A     | 1    | S39, S42, S10b |
+| S45 | Trip lifecycle: confirm/decline/leave/late/board/start/arrive, scheduler (`next_action_at`), transitions log            | A     | 1    | S44            |
+| S46 | Realtime: Socket.IO gateway + Redis adapter, fanout consumer (emitter), chat (`message`), live location (after ADR D18) | A     | 1    | S45            |
+| S47 | Ledger 1: `shapleyShares`, `fareShares`, fare claims + votes, journal/postings with the deferred zero-sum trigger       | M2    | 2    | S45            |
+| S48 | Web: settings (profile, preferences, vehicles, contacts, sessions)                                                      | M2    | 1    | S40            |
+| S49 | Web: routine import (pdf.js in a worker, privacy test) + week view + class change report                                | M3    | 1    | S38, S40, S41  |
+| S50 | Web: home, go now (outlook stub), plan, map request form (pickup pin, gate, now or a time; ADR 0013)                    | M3    | 1    | S42, S40       |
+| S55 | Web: crew card + trip screen (chat, MapLibre map, start/arrive)                                                         | M3    | 1    | S45, S46       |
 
 **Checkpoint before the pilot**: on staging, a scripted AIUB day runs end to end: catalog
 imported, routines saved, requests made, crews formed, confirmed, ridden, arrived, fare entered.
@@ -117,7 +130,7 @@ Real users join only once it passes.
 | S58 | Web: fare entry/confirm/dispute, wallet, crew ledger, settle                                                          | M2    | 2    | S47, S57      |
 | S59 | Web admin 1: catalog review, calendar, zones/gates/meeting-points map editor, reports, SOS, SMS inbox                 | M2    | 2    | S36, S37, S52 |
 | S60 | Web: notification centre, push opt-in, PWA (Serwist, manifest, install)                                               | M3    | 2    | S51           |
-| S61 | Autopilot + recurring plans: screens and suggestion confirm/skip                                                      | M3    | 2    | S53           |
+| S61 | Autopilot + recurring plans: API (moved from S42), screens, suggestion confirm/skip                                   | M3    | 2    | S53           |
 | S62 | Safety centre: ratings, reports, blocks (backend + web), moderation actions                                           | M3    | 2    | S45           |
 | S72 | Playwright e2e of the main journeys + axe accessibility in CI                                                         | M3    | 2    | S55           |
 
