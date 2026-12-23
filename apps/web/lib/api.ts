@@ -75,10 +75,10 @@ async function send(
 ): Promise<Response> {
   try {
     return await fetch(`/api${path}`, {
-      ...init,
-      method,
       // Other tabs may be waiting for this one to finish
       signal: AbortSignal.timeout(30_000),
+      ...init,
+      method,
       ...(body !== undefined && {
         headers: { 'content-type': 'application/json' },
         body: JSON.stringify(body),

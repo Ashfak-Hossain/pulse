@@ -13,6 +13,8 @@ const visibleText = (max: number) =>
     .max(max)
     .regex(/^[^\p{Cc}\u202A-\u202E\u2066-\u2069]+$/u, 'Text has hidden characters');
 
+export const personNameSchema = visibleText(100);
+
 // E.164: a plus, a country code that does not start with 0, then 8 to 15 digits in all
 const phoneSchema = z
   .string()
@@ -55,8 +57,8 @@ export const meSchema = z.strictObject({
 // them); department and phone can be cleared with null
 export const updateMeSchema = z
   .strictObject({
-    firstName: visibleText(100),
-    lastName: visibleText(100),
+    firstName: personNameSchema,
+    lastName: personNameSchema,
     gender: genderSchema,
     department: visibleText(100).nullable(),
     phone: phoneSchema.nullable(),

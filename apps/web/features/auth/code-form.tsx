@@ -5,17 +5,19 @@ import { CodeInput } from '@pulse/ui/code-input';
 import { Field, FieldError, FieldLabel } from '@pulse/ui/field';
 import { Controller, useForm } from 'react-hook-form';
 import { verifyCodeMessage } from './messages';
-import { useVerifyCode, type SentCode } from './mutations';
+import { useVerifyCode, type Name, type SentCode } from './mutations';
 import { ResendCode } from './resend-code';
 
 type CodeFormProps = {
   sent: SentCode;
+  /** Saved with a new account. */
+  name?: Name;
   onSent: (sent: SentCode) => void;
   onChangeEmail: () => void;
 };
 
-export function CodeForm({ sent, onSent, onChangeEmail }: CodeFormProps) {
-  const verify = useVerifyCode();
+export function CodeForm({ sent, name, onSent, onChangeEmail }: CodeFormProps) {
+  const verify = useVerifyCode(name);
   const { control, handleSubmit, setError, clearErrors, setFocus, resetField, formState } = useForm(
     {
       resolver: zodResolver(otpVerifyBodySchema),

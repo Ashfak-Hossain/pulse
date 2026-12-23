@@ -47,6 +47,7 @@ using it again later ends the session, so requests share one refresh and tabs ta
 | --------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------- | ------------- | ----- | ---- |
 | `/`                                                                                                                                     | Landing (campus list, install prompt)                                                     | public        | M2    | 1    |
 | `/sign-in`                                                                                                                              | Email → code                                                                              | public        | M2    | 1    |
+| `/register`                                                                                                                             | Email, campus check, name → code                                                          | public        | M2    | 1    |
 | `/onboarding/profile`                                                                                                                   | Name, gender, department, photo                                                           | any           | M2    | 1    |
 | `/onboarding/home`                                                                                                                      | Home pin on a map (shows the coarse cell it becomes)                                      | rider         | M2    | 1    |
 | `/onboarding/routine`                                                                                                                   | Upload grade report / pick sections (faculty) / office hours (staff)                      | rider         | M3    | 1    |
@@ -84,7 +85,8 @@ using it again later ends the session, so requests share one refresh and tabs ta
 ```text
 apps/web/
   app/
-    (public)/page.tsx, sign-in/
+    page.tsx                    # landing
+    (public)/sign-in/ register/
     (rider)/layout.tsx          # signed-in shell: bottom nav on mobile, sidebar on desktop
     (rider)/home/ go/ plan/ week/ trips/[id]/ wallet/ shuttle/ safety/ notifications/ settings/
     (onboarding)/onboarding/…

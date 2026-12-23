@@ -2,9 +2,7 @@ import type { Me } from '@pulse/contracts';
 import { cookies } from 'next/headers';
 import { redirect } from 'next/navigation';
 import { cache } from 'react';
-
-// The same as in next.config.ts, but read when the server starts: set it for the build too
-const API_URL = process.env.API_URL ?? 'http://127.0.0.1:4000';
+import { API_URL } from './api-url';
 
 /**
  * Reads from our API while a page renders on the server, as the person asking for the page. It

@@ -4,7 +4,8 @@ import { Logo } from '@pulse/ui/logo';
 import { RideIcon } from '@pulse/ui/ride-icon';
 import type { Metadata } from 'next';
 import Link from 'next/link';
-import { Account, initials } from '@/features/frame/account';
+import { Account } from '@/features/frame/account';
+import { initials } from '@/lib/initials';
 import { getMe } from '@/lib/server-api';
 
 export const metadata: Metadata = { title: 'Home' };
