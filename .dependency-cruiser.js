@@ -1,4 +1,5 @@
-// Who may import whom. The reasons are in docs/code-structure.md; run with `pnpm check:arch`.
+// Who may import whom. The reasons are in docs/code-structure.md; run with `pnpm check:arch`. It
+// runs twice: the second time with the web app's tsconfig, which explains its `@/` imports.
 // Folders that are not features. Any other folder under src/ counts as one, so a new feature is
 // covered without touching this file
 const WORKER_BASE = 'kafka|rabbit|shared|config';
@@ -99,7 +100,7 @@ export default {
     enhancedResolveOptions: {
       exportsFields: ['exports'],
       conditionNames: ['import', 'default', 'node'],
-      extensions: ['.ts', '.js', '.json'],
+      extensions: ['.ts', '.tsx', '.js', '.json', '.css'],
     },
   },
 };

@@ -1,0 +1,15 @@
+{
+  // Ships its TypeScript source; the app that uses it compiles it
+  "extends": "../../tsconfig.base.json",
+  "compilerOptions": {
+    "noEmit": true,
+    "declaration": false,
+    "declarationMap": false,
+    "lib": ["dom", "dom.iterable", "esnext"],
+    "module": "esnext",
+    "moduleResolution": "bundler",
+    "jsx": "react-jsx",
+    "paths": { "@pulse/ui": ["./src"], "@pulse/ui/*": ["./src/*"] }
+  },
+  "include": ["src"]
+}

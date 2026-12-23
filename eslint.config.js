@@ -6,8 +6,8 @@ import tseslint from 'typescript-eslint';
 
 export default defineConfig(
   {
-    // apps/web gets Next.js's own ESLint rules later. notes/ is private and git-ignored, so CI
-    // never sees it
+    // apps/web has its own config, which adds the Next.js rules. notes/ is private, so
+    // CI never sees it
     ignores: ['**/dist/**', '**/.next/**', '**/coverage/**', 'apps/web/**', 'notes/**'],
   },
   js.configs.recommended,
@@ -47,7 +47,7 @@ export default defineConfig(
   {
     // High ceilings that catch a real mess, not targets (docs/code-structure.md). Test code is
     // left out: a test file grows with its cases and is not read the same way
-    files: ['apps/*/src/**/*.ts', 'packages/*/src/**/*.ts'],
+    files: ['apps/*/src/**/*.ts', 'packages/*/src/**/*.{ts,tsx}'],
     ignores: ['**/*.spec.ts', 'packages/*/src/testing.ts'],
     rules: {
       'max-lines': ['error', { max: 400, skipBlankLines: true, skipComments: true }],

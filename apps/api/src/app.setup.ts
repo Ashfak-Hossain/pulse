@@ -18,7 +18,7 @@ export function configureApp(app: INestApplication): void {
     adapter.useBodyParser('json', false);
     app.use(redactMalformedJson);
 
-    // Behind Caddy or the Next proxy, req.ip is the proxy unless we trust its X-Forwarded-For
+    // Behind Caddy, req.ip is the proxy unless we trust its X-Forwarded-For
     const config = app.get<ConfigService<Env, true>>(ConfigService);
     adapter.set('trust proxy', config.get('TRUST_PROXY', { infer: true }));
   }

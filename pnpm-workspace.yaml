@@ -16,11 +16,14 @@ catalog:
 # Install scripts run arbitrary code, so each one is denied unless a package truly needs it.
 # esbuild ships its binary as a platform package; ssh2/cpu-features are optional native speedups
 # (Testcontainers talks to the local Docker socket, not SSH); protobufjs only prints a notice.
+# sharp and unrs-resolver (Next.js and its ESLint rules) ship their binaries as packages too.
 allowBuilds:
   cpu-features: false
   esbuild: false
   protobufjs: false
+  sharp: false
   ssh2: false
+  unrs-resolver: false
 
 # Patched versions for Dependabot alerts in dev-only tools whose latest release still pins the old
 # one (testcontainers → archiver → glob/minimatch, drizzle-kit → @esbuild-kit → esbuild).

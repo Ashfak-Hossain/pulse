@@ -22,7 +22,7 @@
     "infra:seed": "docker compose -f infra/compose/compose.yaml exec -T postgres sh -c 'psql -U \"$POSTGRES_USER\" -d \"$POSTGRES_DB\" -v ON_ERROR_STOP=1' < infra/compose/postgres/seed/campuses.sql",
     "api:postman": "postman collection run 'postman/collections/Pulse API' -e 'postman/environments/Pulse local.environment.yaml'",
     "lint": "turbo run lint",
-    "check:arch": "depcruise apps packages --config .dependency-cruiser.js",
+    "check:arch": "depcruise apps packages --config .dependency-cruiser.js && depcruise apps/web --config .dependency-cruiser.js --ts-config apps/web/tsconfig.json",
     "test": "turbo run test",
     "test:e2e": "turbo run test:e2e",
     "test:int": "turbo run test:int",
