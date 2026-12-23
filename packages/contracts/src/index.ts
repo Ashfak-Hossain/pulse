@@ -78,6 +78,7 @@ export {
   otpRequestBodySchema,
   otpVerifyBodySchema,
   otpVerifyResultSchema,
+  passwordLimits,
   signInEmailSchema,
   userRoleSchema,
   userStatusSchema,

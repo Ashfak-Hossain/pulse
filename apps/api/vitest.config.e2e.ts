@@ -16,6 +16,8 @@ export default defineConfig({
       OTP_PEPPER: 'e2e-otp-pepper-not-a-secret-0123456789abcdefgh',
       JWT_SECRET: 'e2e-jwt-secret-not-a-secret-0123456789abcdefgh',
       APP_ORIGIN: 'http://localhost:3000',
+      // The default. Pinned, or a developer's own .env (/api/auth) would change the cookies
+      REFRESH_COOKIE_PATH: '/auth',
       // As behind Caddy; the health test checks X-Forwarded-For is read one hop deep
       TRUST_PROXY: '1',
     },

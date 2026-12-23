@@ -12,6 +12,9 @@ export const signInEmailSchema = z
     'Plus addressing is not supported',
   );
 
+/** Characters in a password. The upper limit also bounds the work of checking and hashing one. */
+export const passwordLimits = { min: 10, max: 128 } as const;
+
 export const userRoleSchema = z.enum([
   'student',
   'faculty',
