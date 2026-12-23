@@ -1,0 +1,49 @@
+'use client';
+
+import { cn } from '@pulse/ui/cn';
+import { Menu, MenuContent, MenuItem, MenuTrigger } from '@pulse/ui/menu';
+import { LogOut, UserRound } from 'lucide-react';
+import { useSignOut } from '@/features/auth/mutations';
+
+type AccountMenuProps = { name: string; detail: string; initials: string; pictureOnly: boolean };
+
+export function AccountMenu({ name, detail, initials, pictureOnly }: AccountMenuProps) {
+  const signOut = useSignOut();
+  // Stays busy after a success too, until the next page has loaded
+  const busy = signOut.isPending || signOut.isSuccess;
+
+  return (
+    <Menu>
+      <MenuTrigger
+        className={cn(
+          'flex cursor-pointer items-center gap-2.5 text-left',
+          pictureOnly
+            ? '-mr-1 size-11 justify-center rounded-full'
+            : 'w-full rounded-lg px-3 py-2 outline-sidebar-foreground hover:bg-sidebar-accent',
+        )}
+      >
+        <span className="sr-only">Account: {pictureOnly && name}</span>
+        <span
+          aria-hidden="true"
+          className="grid size-9 shrink-0 place-items-center rounded-full bg-primary text-sm font-bold text-primary-foreground"
+        >
+          {initials || <UserRound className="size-5" />}
+        </span>
+        {!pictureOnly && (
+          <span className="min-w-0 leading-5">
+            <span className="block truncate font-semibold text-sidebar-accent-foreground">
+              {name}
+            </span>
+            <span className="block truncate text-sm/5 text-sidebar-foreground">{detail}</span>
+          </span>
+        )}
+      </MenuTrigger>
+      <MenuContent align={pictureOnly ? 'end' : 'start'}>
+        <MenuItem disabled={busy} onSelect={() => signOut.mutate()}>
+          <LogOut aria-hidden="true" />
+          {busy ? 'Signing out…' : 'Sign out'}
+        </MenuItem>
+      </MenuContent>
+    </Menu>
+  );
+}

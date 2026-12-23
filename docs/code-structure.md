@@ -45,8 +45,9 @@ apps/api/src/
 
 apps/web/
   app/             routes: what a page shows and which features it puts together
-  features/        one folder per feature (auth/): its forms, requests and messages
+  features/        one folder per feature (auth/, frame/): its forms, requests and messages
   lib/             used by any feature (the API client); never imports one
+  proxy.ts         runs before every page: no sign-in cookie, no signed-in page
 
 packages/ui/src/   how things look: theme.css and components that know nothing about Pulse's data
 ```
