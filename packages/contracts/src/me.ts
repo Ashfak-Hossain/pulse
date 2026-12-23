@@ -1,19 +1,9 @@
 import { z } from 'zod';
 import { userRoleSchema, userStatusSchema } from './auth.js';
+import { personNameSchema, visibleText } from './visible-text.js';
 
 // The signed-in user's own profile, preferences, vehicles and trusted contacts. Names, phone
 // numbers and plates are personal data: the API never logs them or puts them in a URL
-
-// No control or bidi-override characters: they can disguise a name in lists
-const visibleText = (max: number) =>
-  z
-    .string()
-    .trim()
-    .min(1)
-    .max(max)
-    .regex(/^[^\p{Cc}\u202A-\u202E\u2066-\u2069]+$/u, 'Text has hidden characters');
-
-export const personNameSchema = visibleText(100);
 
 // E.164: a plus, a country code that does not start with 0, then 8 to 15 digits in all
 const phoneSchema = z
