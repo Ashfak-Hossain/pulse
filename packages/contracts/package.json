@@ -7,6 +7,10 @@
     ".": {
       "types": "./dist/index.d.ts",
       "default": "./dist/index.js"
+    },
+    "./password-strength": {
+      "types": "./dist/password-strength.d.ts",
+      "default": "./dist/password-strength.js"
     }
   },
   "scripts": {
@@ -16,6 +20,9 @@
     "test": "vitest run"
   },
   "dependencies": {
+    "@zxcvbn-ts/core": "^4.3.0",
+    "@zxcvbn-ts/language-common": "^4.2.0",
+    "@zxcvbn-ts/language-en": "^4.1.2",
     "zod": "catalog:"
   },
   "devDependencies": {

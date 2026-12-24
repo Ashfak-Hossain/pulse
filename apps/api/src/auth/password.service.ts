@@ -1,6 +1,7 @@
 import { BadRequestException, ConflictException, Inject, Injectable } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import type { AuthUser, RegisterBody, ResetPasswordBody, SignInBody } from '@pulse/contracts';
+import { isWeakPassword, type PasswordOwner } from '@pulse/contracts/password-strength';
 import { and, appUser, eq, inArray, userPassword, withCampus, type Database } from '@pulse/db';
 import { CampusService } from '../campus/campus.service.js';
 import type { Env } from '../config/env.js';
@@ -8,13 +9,7 @@ import { DATABASE } from '../db/db.module.js';
 import { type Caller, knownBrowser } from './caller.js';
 import { deriveOtpKeys, hashIp, hashSubject, type OtpKeys } from './otp-code.js';
 import { OtpService, wrongCode } from './otp.service.js';
-import {
-  checkPassword,
-  hashPassword,
-  isWeakPassword,
-  needsNewHash,
-  type PasswordOwner,
-} from './password.js';
+import { checkPassword, hashPassword, needsNewHash } from './password.js';
 import { type RateLimit, RateLimiter } from './rate-limiter.js';
 import {
   endSessionsForPasswordReset,
@@ -144,7 +139,7 @@ export class PasswordService {
       });
 
       // The hash before the sessions, see endSessionsForPasswordReset. An insert when there is no
-      // password yet: an appointed admin, or an account made with a code
+      // password yet: an appointed admin, or an account from before passwords (ADR 0015)
       await tx
         .insert(userPassword)
         .values({ userId: user.id, campusId: campus.id, passwordHash })
