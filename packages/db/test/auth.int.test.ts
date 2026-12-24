@@ -116,11 +116,10 @@ describe('app_user and email_otp', () => {
       .values(otp(a.id, userA.email))
       .returning({ purpose: emailOtp.purpose });
     expect(row?.purpose).toBe('sign_in');
-    expect(
-      await inA((tx) =>
-        tx.insert(emailOtp).values({ ...otp(a.id, userA.email), purpose: 'register' }),
-      ),
-    ).toBeUndefined();
+    for (const purpose of ['register', 'reset'] as const)
+      expect(
+        await inA((tx) => tx.insert(emailOtp).values({ ...otp(a.id, userA.email), purpose })),
+      ).toBeUndefined();
     // A register code turned into a sign-in code would skip the password
     expect(await inA((tx) => tx.update(emailOtp).set({ purpose: 'sign_in' }))).toBe('42501');
     // Raw SQL, so the database CHECK is tested rather than the TypeScript enum

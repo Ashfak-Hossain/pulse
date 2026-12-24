@@ -204,6 +204,13 @@
       "when": 1798057660982,
       "tag": "0028_user-password-privileges",
       "breakpoints": true
+    },
+    {
+      "idx": 29,
+      "version": "7",
+      "when": 1798094459290,
+      "tag": "0029_password-reset",
+      "breakpoints": true
     }
   ]
 }
