@@ -1,8 +1,9 @@
 import { Logger } from '@nestjs/common';
+import type { CodePurpose } from '@pulse/contracts';
 
-/** Sends a sign-in code: by email (SmtpOtpMailer), or to the log when no mail server is set. */
+/** Sends a 6-digit code: by email (SmtpOtpMailer), or to the log when no mail server is set. */
 export type OtpMailer = {
-  send(email: string, code: string): Promise<void>;
+  send(email: string, code: string, purpose: CodePurpose): Promise<void>;
 };
 
 export const OTP_MAILER = Symbol('OTP_MAILER');
@@ -11,8 +12,8 @@ export const OTP_MAILER = Symbol('OTP_MAILER');
 export class LogOtpMailer implements OtpMailer {
   private readonly logger = new Logger('OtpMailer');
 
-  send(email: string, code: string): Promise<void> {
-    this.logger.log(`Sign-in code for ${email}: ${code}`);
+  send(email: string, code: string, purpose: CodePurpose): Promise<void> {
+    this.logger.log(`Code for ${email} (${purpose}): ${code}`);
     return Promise.resolve();
   }
 }

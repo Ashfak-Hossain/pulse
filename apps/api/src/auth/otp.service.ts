@@ -27,6 +27,7 @@ import {
   CODE_TTL_SEC,
   deriveOtpKeys,
   hashCode,
+  hashIp,
   hashSubject,
   makeCode,
   type OtpKeys,
@@ -56,9 +57,10 @@ const LIMITS = {
 } as const satisfies Record<string, RateLimit>;
 
 /** What a right code gives: the response body and the new session's tokens (they become cookies). */
-export type SignInResult = { body: OtpVerifyResult; tokens: SessionTokens };
+export type CodeSignIn = { body: OtpVerifyResult; tokens: SessionTokens };
 
-/** Emailed codes: sends them, checks them, and signs in with one (until S85). */
+/** Emailed codes: sends them, checks them, and signs in with one (until the web pages ask for a
+ * password, ADR 0015). */
 @Injectable()
 export class OtpService {
   private readonly logger = new Logger(OtpService.name);
@@ -83,7 +85,7 @@ export class OtpService {
     // Counted before the campus lookup: an unknown address spends the same limits, so a 429
     // never tells which addresses are real. IP first: a blocked IP must not keep spending the
     // per-email quota of every address it tries
-    await this.limiter.hit(LIMITS.requestPerIp, hashSubject(this.keys, 'ip', ip));
+    await this.limiter.hit(LIMITS.requestPerIp, hashIp(this.keys, ip));
     await this.limiter.hit(LIMITS.requestPerEmail, hashSubject(this.keys, 'email', email));
 
     const campus = await this.campuses.forEmail(email);
@@ -95,13 +97,13 @@ export class OtpService {
           email,
           purpose,
           codeHash: hashCode(this.keys, email, code),
-          ipHash: hashSubject(this.keys, 'ip', ip),
+          ipHash: hashIp(this.keys, ip),
           // The database clock, the one the expiry CHECK compares created_at against
           expiresAt: sql`now() + make_interval(secs => ${CODE_TTL_SEC})`,
         }),
       );
       // After the commit, so a code is never mailed for a row that was rolled back
-      await this.sendCode(email, code);
+      await this.sendCode(email, code, purpose);
     }
     return { expiresInSec: CODE_TTL_SEC };
   }
@@ -109,18 +111,18 @@ export class OtpService {
   // A 503 tells the user to try again, instead of leaving them to wait for an email that never
   // comes. It shows only that the domain belongs to a campus, which POST /campuses/lookup already
   // tells anyone
-  private async sendCode(email: string, code: string): Promise<void> {
+  private async sendCode(email: string, code: string, purpose: CodePurpose): Promise<void> {
     try {
-      await this.mailer.send(email, code);
+      await this.mailer.send(email, code, purpose);
     } catch (error) {
       // The label, not the error: a mail server's reply can quote the address
       const { label } = smtpFailure(error);
       if (recipientRefused(error)) {
         // Still the usual 202: a 503 here would tell anyone which mailboxes exist
-        this.logger.warn(`Sign-in code refused by the mail server: ${label}`);
+        this.logger.warn(`Emailed code refused by the mail server: ${label}`);
         return;
       }
-      this.logger.error(`Sign-in code not sent: ${label}`);
+      this.logger.error(`Emailed code not sent: ${label}`);
       // Only the email's hit: the IP keeps its own, so a mail outage is no free pass to hammer this
       await this.limiter.giveBack(LIMITS.requestPerEmail, hashSubject(this.keys, 'email', email));
       throw new ServiceUnavailableException('The code could not be sent; try again shortly');
@@ -133,7 +135,7 @@ export class OtpService {
     code: string,
     ip: string,
     userAgent: string | undefined,
-  ): Promise<SignInResult> {
+  ): Promise<CodeSignIn> {
     await this.countTry(email, ip);
     const campus = await this.campuses.forEmail(email);
     const signedIn = campus
@@ -145,12 +147,12 @@ export class OtpService {
 
   /** Counts one try at a code. Call it before useCode, whatever the code is for. */
   async countTry(email: string, ip: string): Promise<void> {
-    await this.limiter.hit(LIMITS.verifyPerIp, hashSubject(this.keys, 'ip', ip));
+    await this.limiter.hit(LIMITS.verifyPerIp, hashIp(this.keys, ip));
     await this.limiter.hit(LIMITS.verifyPerEmail, hashSubject(this.keys, 'email', email));
   }
 
   /**
-   * True for a right, live code of this purpose, which is then used up. Commit the transaction
+   * True for a right, live code of this purpose, which is then used up. Call countTry first. Commit the transaction
    * even when it is false: it holds the count of wrong tries.
    */
   async useCode(
@@ -200,7 +202,7 @@ export class OtpService {
     code: string,
     ip: string,
     userAgent: string | undefined,
-  ): Promise<SignInResult | undefined> {
+  ): Promise<CodeSignIn | undefined> {
     return withCampus(this.db, campusId, async (tx) => {
       if (!(await this.useCode(tx, email, code, 'sign_in'))) return undefined;
       const verified = await findOrCreateUser(tx, campusId, email);
@@ -208,7 +210,7 @@ export class OtpService {
       if (!verified || !SIGN_IN_STATUSES.includes(verified.user.status)) return undefined;
 
       // Same transaction: a new user and their first session commit together, or neither does
-      const ipHash = hashSubject(this.keys, 'ip', ip);
+      const ipHash = hashIp(this.keys, ip);
       const tokens = await this.sessions.start(tx, verified.user, ipHash, userAgent);
       return { body: verified, tokens };
     });

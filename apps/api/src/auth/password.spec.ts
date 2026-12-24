@@ -2,7 +2,7 @@ import { hash as argon2Hash } from 'argon2';
 import { checkPassword, hashPassword, isWeakPassword, needsNewHash } from './password.js';
 
 const person = {
-  email: 'nusrat.jahan@aiub.edu',
+  email: 'nusrat.jahan@aiub.test',
   firstName: 'Nusrat',
   lastName: 'Jahan',
   campusName: 'American International University-Bangladesh',
@@ -51,7 +51,7 @@ describe('isWeakPassword', () => {
     ['a common one', 'password123'],
     ['a common one with a capital and a symbol', 'Password@123'],
     ['a keyboard row', 'qwertyuiop'],
-    ['the email', 'nusrat.jahan@aiub.edu'],
+    ['the email', 'nusrat.jahan@aiub.test'],
     ['the names', 'JahanNusrat2026'],
     ['the app', 'PulsePool7'],
     ['the campus', 'AmericanInternational1'],

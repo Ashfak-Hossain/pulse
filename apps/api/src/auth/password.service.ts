@@ -5,7 +5,7 @@ import { and, appUser, eq, inArray, userPassword, withCampus, type Database } fr
 import { CampusService } from '../campus/campus.service.js';
 import type { Env } from '../config/env.js';
 import { DATABASE } from '../db/db.module.js';
-import { deriveOtpKeys, hashSubject, type OtpKeys } from './otp-code.js';
+import { deriveOtpKeys, hashIp, hashSubject, type OtpKeys } from './otp-code.js';
 import { OtpService, wrongCode } from './otp.service.js';
 import { checkPassword, hashPassword, isWeakPassword, needsNewHash } from './password.js';
 import { type RateLimit, RateLimiter } from './rate-limiter.js';
@@ -16,7 +16,7 @@ import {
   userColumns,
 } from './session.service.js';
 
-// A right password gives its hits back, so only wrong ones add up
+// A right password gives its sign-in hits back, so only wrong ones add up
 const LIMITS = {
   // Someone mistyping, or guessing at one account
   signInPerEmailAndIp: { name: 'sign-in-email-ip', max: 10, windowSec: 900 },
@@ -48,6 +48,7 @@ export class PasswordService {
     private readonly codes: OtpService,
     private readonly sessions: SessionService,
   ) {
+    // Only to hash IPs and emails, the same way OtpService does
     this.keys = deriveOtpKeys(config.get('OTP_PEPPER', { infer: true }));
   }
 
@@ -58,7 +59,7 @@ export class PasswordService {
     userAgent: string | undefined,
   ): Promise<SignedIn> {
     const { email, firstName, lastName } = input;
-    const ipHash = hashSubject(this.keys, 'ip', ip);
+    const ipHash = hashIp(this.keys, ip);
     await this.limiter.hit(LIMITS.registerPerIp, ipHash);
 
     const campus = await this.campuses.forEmail(email);
@@ -71,6 +72,7 @@ export class PasswordService {
       });
     }
 
+    // Counted before an unknown address is refused, so it spends the same limits
     await this.codes.countTry(email, ip);
     if (!campus) throw wrongCode();
     const passwordHash = await hashPassword(input.password);
@@ -105,11 +107,11 @@ export class PasswordService {
   /** Every failure is one 400 after the same work, so nothing tells who has an account. */
   async signIn(input: SignInBody, ip: string, userAgent: string | undefined): Promise<SignedIn> {
     const { email, password } = input;
-    const ipHash = hashSubject(this.keys, 'ip', ip);
-    // In this order, a blocked IP stops spending the limit that counts for the owner too
+    const ipHash = hashIp(this.keys, ip);
+    // IP first: a blocked IP must not keep spending the per-email limit, which would block the owner
     const hits: [RateLimit, string][] = [
       [LIMITS.signInPerIp, ipHash],
-      [LIMITS.signInPerEmailAndIp, hashSubject(this.keys, 'email+ip', `${email} ${ip}`)],
+      [LIMITS.signInPerEmailAndIp, hashSubject(this.keys, 'email+ip', `${email} ${ipHash}`)],
       [LIMITS.signInPerEmail, hashSubject(this.keys, 'email', email)],
     ];
     for (const [limit, subject] of hits) await this.limiter.hit(limit, subject);
@@ -149,8 +151,9 @@ export class PasswordService {
     return row;
   }
 
-  // Undefined for a blocked account, or when the password was changed while we checked the old one.
-  // The row is locked: a password change waits, then finds this session and can end it
+  // Starts a session, and replaces a hash made with older settings. Undefined for a blocked account
+  // or a password that is no longer right. The row is locked: a password change (it comes with
+  // "Forgot password") waits, then finds this session and can end it
   private async openSession(
     stored: StoredPassword,
     password: string,
@@ -159,29 +162,34 @@ export class PasswordService {
   ): Promise<SignedIn | undefined> {
     const newHash = needsNewHash(stored.hash) ? await hashPassword(password) : undefined;
 
-    return withCampus(this.db, stored.campusId, async (tx) => {
-      const [user] = await tx
-        .select(userColumns)
+    const result = await withCampus(this.db, stored.campusId, async (tx) => {
+      const [row] = await tx
+        .select({ user: userColumns, hash: userPassword.passwordHash })
         .from(userPassword)
         .innerJoin(appUser, eq(appUser.id, userPassword.userId))
         .where(
           and(
             eq(userPassword.userId, stored.userId),
-            eq(userPassword.passwordHash, stored.hash),
             inArray(appUser.status, [...SIGN_IN_STATUSES]),
           ),
         )
         .for('update', { of: userPassword });
-      if (!user) return undefined;
+      if (!row) return undefined;
+      if (row.hash !== stored.hash) return { changedTo: row.hash };
 
       if (newHash) {
         await tx
           .update(userPassword)
           .set({ passwordHash: newHash })
-          .where(eq(userPassword.userId, user.id));
+          .where(eq(userPassword.userId, stored.userId));
       }
-      return { user, tokens: await this.sessions.start(tx, user, ipHash, userAgent) };
+      return { user: row.user, tokens: await this.sessions.start(tx, row.user, ipHash, userAgent) };
     });
+    if (result?.changedTo === undefined) return result;
+
+    // Changed since we read it. Another sign-in may only have renewed it, so check the new one
+    if (!(await checkPassword(password, result.changedTo))) return undefined;
+    return this.openSession({ ...stored, hash: result.changedTo }, password, ipHash, userAgent);
   }
 }
 

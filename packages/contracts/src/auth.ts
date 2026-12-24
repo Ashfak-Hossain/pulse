@@ -62,7 +62,7 @@ export type AuthUser = z.infer<typeof authUserSchema>;
 export const otpVerifyResultSchema = z.strictObject({ user: authUserSchema, isNew: z.boolean() });
 export type OtpVerifyResult = z.infer<typeof otpVerifyResultSchema>;
 
-/** Body of POST /auth/register. The password is kept exactly as typed, spaces included. */
+/** Body of POST /auth/register. The password is never trimmed: its spaces count. */
 export const registerBodySchema = z.strictObject({
   email: signInEmailSchema,
   code: codeSchema,

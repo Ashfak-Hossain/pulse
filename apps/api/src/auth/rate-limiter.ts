@@ -71,7 +71,7 @@ export class RateLimiter implements OnApplicationShutdown {
     }
   }
 
-  /** Takes back one hit, for a request that failed through no fault of the caller. Never throws. */
+  /** Takes back one hit that should not count: a failed send, or a right password. Never throws. */
   async giveBack(limit: RateLimit, subject: string): Promise<void> {
     try {
       await this.redis.eval(GIVE_BACK, 1, `rl:${limit.name}:${subject}`);

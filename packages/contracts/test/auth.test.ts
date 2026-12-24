@@ -47,7 +47,7 @@ describe('otpVerifyBodySchema', () => {
 
 describe('registerBodySchema', () => {
   const body = {
-    email: 'Nusrat@AIUB.edu',
+    email: 'Nusrat@AIUB.test',
     code: '004217',
     password: '  tea boat lamp  ',
     firstName: ' Nusrat ',
@@ -58,7 +58,7 @@ describe('registerBodySchema', () => {
   it('cleans the email and the names, but never the password', () => {
     expect(registerBodySchema.parse(body)).toEqual({
       ...body,
-      email: 'nusrat@aiub.edu',
+      email: 'nusrat@aiub.test',
       firstName: 'Nusrat',
     });
   });

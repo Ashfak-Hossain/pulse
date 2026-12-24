@@ -194,7 +194,7 @@ describe('Sign-in with an email code over HTTP', () => {
       expect(apiErrorSchema.parse(res.body).message).toBe('Service Unavailable');
       const lines = logged.mock.calls.flat().map(String);
       logged.mockRestore();
-      expect(lines).toContain('Sign-in code not sent: SMTP 450');
+      expect(lines).toContain('Emailed code not sent: SMTP 450');
       expect(lines.join('\n')).not.toContain(email);
 
       // Failed sends cost nothing: after more of them than the hourly limit, the next one works

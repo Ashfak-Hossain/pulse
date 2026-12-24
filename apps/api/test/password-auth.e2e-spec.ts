@@ -9,6 +9,7 @@ import {
   emailOtp,
   eq,
   outboxEvent,
+  sql,
   userPassword,
   withCampus,
   type Database,
@@ -224,6 +225,12 @@ describe('Email and password over HTTP', () => {
       }
       await register(email, '123456').expect(429);
     });
+
+    it('stops one IP that keeps asking for strength checks', async () => {
+      const weak = { password: 'password123' };
+      await inBatches(300, () => register(newEmail(), '123456', weak).expect(400));
+      await register(newEmail(), '123456', weak).expect(429);
+    }, 30_000);
   });
 
   describe('POST /auth/sign-in', () => {
@@ -279,6 +286,41 @@ describe('Email and password over HTTP', () => {
       await signIn(email).expect(200);
       expect(await hashOf(email)).toMatch(/m=19456,/);
       await signIn(email).expect(200);
+    });
+
+    // While a sign-in checks the old hash, another one can renew it, or the password can change
+    it.each([
+      ['still signs in when only the hash is new', PASSWORD, 200],
+      ['refuses the old password when it was changed', 'moon-desk-fern-cloud', 400],
+    ])('%s', async (_name, passwordNow, status) => {
+      const email = await newAccount();
+      const [user] = await usersWith(email);
+      if (!user) throw new Error('no user');
+      const sessionCount = () => owner.$count(authSession, eq(authSession.userId, user.id));
+      const before = await sessionCount();
+      const newHash = await argon2Hash(passwordNow);
+
+      const answer = await owner.transaction(async (tx) => {
+        await tx
+          .update(userPassword)
+          .set({ passwordHash: newHash })
+          .where(eq(userPassword.userId, user.id));
+        // Reads the old hash, finds the password right, then waits for the row we hold
+        const pending = signIn(email).then((res) => res);
+        await vi.waitFor(
+          async () => {
+            const waiting = await owner.execute(
+              sql`select 1 from pg_stat_activity where wait_event_type = 'Lock' and query like '%user_password%'`,
+            );
+            expect(waiting.rows).toHaveLength(1);
+          },
+          { timeout: 5000 },
+        );
+        return { pending };
+      });
+
+      expect((await answer.pending).status).toBe(status);
+      expect(await sessionCount()).toBe(before + (status === 200 ? 1 : 0));
     });
 
     it('stops one IP after ten wrong passwords, and leaves the owner free elsewhere', async () => {

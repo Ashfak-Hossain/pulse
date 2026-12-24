@@ -6,7 +6,8 @@ import * as english from '@zxcvbn-ts/language-en';
 import { argon2id, hash, needsRehash, verify } from 'argon2';
 
 // OWASP's Argon2id settings: 19 MiB, 2 passes, 1 lane (about 20 ms). Stored inside every hash,
-// so raising them later keeps old hashes working (see needsNewHash)
+// so raising them later keeps old hashes working (see needsNewHash). But an old hash is then checked
+// faster than the dummy below, which tells who has an account until all are renewed
 const HASH_SETTINGS = { type: argon2id, memoryCost: 19_456, timeCost: 2, parallelism: 1 } as const;
 
 // zxcvbn scores 0 to 4; 3 means about 10^8 guesses or more
@@ -51,6 +52,7 @@ export function needsNewHash(storedHash: string): boolean {
 /** Too short, or easy to guess for someone who knows the owner's name, email and campus. */
 export function isWeakPassword(password: string, owner: PasswordOwner): boolean {
   const text = normalize(password);
+  // Again after the contract: normalizing can make the text shorter
   if (text.length < passwordLimits.min) return true;
   return strength.check(text, easyGuesses(owner)).score < MIN_SCORE;
 }

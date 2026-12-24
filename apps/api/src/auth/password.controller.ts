@@ -31,7 +31,7 @@ export class PasswordController {
     @Req() req: Request,
     @Res({ passthrough: true }) res: Response,
   ): Promise<SignedInResult> {
-    return this.answer(req, res, await this.passwords.register(body, ip, userAgent));
+    return this.replaceSession(req, res, await this.passwords.register(body, ip, userAgent));
   }
 
   @Post('sign-in')
@@ -43,10 +43,14 @@ export class PasswordController {
     @Req() req: Request,
     @Res({ passthrough: true }) res: Response,
   ): Promise<SignedInResult> {
-    return this.answer(req, res, await this.passwords.signIn(body, ip, userAgent));
+    return this.replaceSession(req, res, await this.passwords.signIn(body, ip, userAgent));
   }
 
-  private async answer(req: Request, res: Response, signedIn: SignedIn): Promise<SignedInResult> {
+  private async replaceSession(
+    req: Request,
+    res: Response,
+    signedIn: SignedIn,
+  ): Promise<SignedInResult> {
     await this.sessions.endReplaced(readAuthCookies(req));
     this.cookies.set(res, signedIn.tokens);
     return { user: signedIn.user };

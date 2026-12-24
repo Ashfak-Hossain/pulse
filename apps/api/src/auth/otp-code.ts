@@ -1,4 +1,5 @@
 import { createHmac, hkdfSync, randomInt, timingSafeEqual } from 'node:crypto';
+import { isIPv6 } from 'node:net';
 
 const HASH_ALGORITHM = 'sha256';
 const HASH_BYTES = 32;
@@ -41,6 +42,29 @@ export type SubjectKind = 'email' | 'ip' | 'email+ip';
 /** Redis keys and ip_hash hold only this keyed hash, never the address or the IP itself. */
 export function hashSubject(keys: OtpKeys, kind: SubjectKind, value: string): string {
   return hmacHex(keys.subjectKey, `${kind}:${value}`);
+}
+
+/** The hash of a caller's IP, for limits and ip_hash. A whole IPv6 network counts as one caller. */
+export function hashIp(keys: OtpKeys, ip: string): string {
+  return hashSubject(keys, 'ip', networkOf(ip));
+}
+
+// One IPv6 customer gets a /64: 2^64 addresses. Counted one by one, every request could use a new
+// one and never reach a limit
+function networkOf(ip: string): string {
+  // An IPv4 caller, as a server listening on IPv6 sees it
+  const ipv4 = /^::ffff:(\d+\.\d+\.\d+\.\d+)$/i.exec(ip)?.[1];
+  if (ipv4) return ipv4;
+  if (!isIPv6(ip)) return ip;
+
+  // URL gives each address one spelling; the part after % names a local network card
+  const [address = ''] = ip.split('%');
+  const [head = '', tail] = new URL(`http://[${address}]`).hostname.slice(1, -1).split('::');
+  const before = head.split(':').filter(Boolean);
+  const after = (tail ?? '').split(':').filter(Boolean);
+  // '::' stands for the zero groups that are missing from the eight
+  const zeros = Array<string>(8 - before.length - after.length).fill('0');
+  return `${[...before, ...zeros, ...after].slice(0, 4).join(':')}::/64`;
 }
 
 /** Compares two hex hashes in constant time. Anything that is not a full hash is no match. */

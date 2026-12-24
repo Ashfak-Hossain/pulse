@@ -1,6 +1,7 @@
 import {
   deriveOtpKeys,
   hashCode,
+  hashIp,
   hashSubject,
   makeCode,
   sameHash,
@@ -78,6 +79,32 @@ describe('hashSubject', () => {
     // Not a real kind: it makes both functions hash exactly the same text
     const sameText = hashSubject(keys, 'otp' as SubjectKind, `${email}:004217`);
     expect(sameText).not.toBe(hashCode(keys, email, '004217'));
+  });
+});
+
+describe('hashIp', () => {
+  const same = (a: string, b: string) => hashIp(keys, a) === hashIp(keys, b);
+
+  it.each([
+    ['one IPv6 network', '2001:db8:1:2::1', '2001:db8:1:2:ffff:ffff:ffff:ffff'],
+    ['two spellings of one address', '2001:0DB8:1:2:0:0:0:1', '2001:db8:1:2::1'],
+    ['zeros left out inside the network part', '2001:db8::5:6:7:8', '2001:db8:0:0:1:1:1:1'],
+    ['IPv4, seen by a server on IPv6', '::ffff:203.0.113.7', '203.0.113.7'],
+  ])('counts %s as one caller', (_, a, b) => {
+    expect(same(a, b)).toBe(true);
+  });
+
+  it.each([
+    ['two IPv6 networks', '2001:db8:1:2::1', '2001:db8:1:3::1'],
+    ['two IPv4 addresses', '203.0.113.7', '203.0.113.8'],
+    ['two mapped IPv4 addresses', '::ffff:203.0.113.7', '::ffff:203.0.113.8'],
+  ])('keeps %s apart', (_, a, b) => {
+    expect(same(a, b)).toBe(false);
+  });
+
+  // X-Forwarded-For is text: a limit must not turn a strange value into a 500
+  it.each(['', 'unknown', 'fe80::1%en0'])('accepts %o without throwing', (ip) => {
+    expect(hashIp(keys, ip)).toMatch(/^[0-9a-f]{64}$/);
   });
 });
 

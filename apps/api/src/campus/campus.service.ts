@@ -41,7 +41,7 @@ export class CampusService {
   }
 
   async lookup(email: string): Promise<CampusLookupResult> {
-    const [found, second] = await this.withDomainOf(email);
+    const [found, second] = await this.campusesByDomainOf(email);
     if (second) {
       throw new ConflictException('Email domain belongs to more than one campus');
     }
@@ -50,13 +50,13 @@ export class CampusService {
 
   /** The campus an address signs in to. A domain two campuses claim cannot pick one: undefined. */
   async forEmail(email: string): Promise<{ id: string; name: string } | undefined> {
-    const [found, second] = await this.withDomainOf(email);
+    const [found, second] = await this.campusesByDomainOf(email);
     return second ? undefined : found;
   }
 
   // Two rows suffice to detect ambiguity; never log the address or return it in an error.
   // The contract has lowercased the address already
-  private withDomainOf(email: string): Promise<{ id: string; slug: string; name: string }[]> {
+  private campusesByDomainOf(email: string): Promise<{ id: string; slug: string; name: string }[]> {
     const domain = email.slice(email.lastIndexOf('@') + 1);
     return this.db
       .select({ id: campus.id, slug: campus.slug, name: campus.name })

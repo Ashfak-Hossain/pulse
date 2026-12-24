@@ -1,6 +1,6 @@
 -- Custom migration, written by hand: what pulse_app may do with a password hash. It adds one when
--- an account is created and replaces it later. It never deletes one (the row goes with its user),
--- and never moves a hash to another user, which would hand over the account
+-- an account is created and replaces it later. It never deletes one (account deletion, S73, needs
+-- its own way to erase it), and never moves a hash to another user, which would hand over the account
 REVOKE DELETE, UPDATE ON user_password FROM pulse_app;
 --> statement-breakpoint
 GRANT UPDATE (password_hash) ON user_password TO pulse_app;
