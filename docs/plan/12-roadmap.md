@@ -80,7 +80,7 @@ waited for S29.
 | S37 | Files port + `POST /files`; catalog import job (`import.timetable`), review, apply (`CatalogImported`)           | M3    | 1    | S11, S30, S31 |
 | S38 | Routine: `/me/routine/resolve`, `PUT /me/routine`, `/me/week`, faculty teaching, staff blocks (`RoutineChanged`) | M3    | 1    | S30           |
 
-**First demo** (Postman, done): sign in with a code → create a campus → event → email job →
+**First demo** (Postman, done): sign in → create a campus → event → email job →
 catalog → search sections → preferences.
 
 ### Stage 3 · matching, mail and the web shell
@@ -91,7 +91,7 @@ catalog → search sections → preferences.
 | S34 | `@pulse/matching` 1: candidates (H3 + sweep line), feasibility, blossom pairs + brute-force oracle                                                              | A     | 1    | S32           |
 | S39 | `@pulse/matching` 2: set-partition DP, Clarke–Wright + LNS, `planBatch`, explanations, booker                                                                   | A     | 1    | S34           |
 | S79 | API fixes before the web app: refresh cookie path behind `/api`, trust proxy, no-store, `GET /admin/terms`, PATCH preferences                                   | A     | 1    | S29           |
-| S80 | Real OTP mailer: sign-in codes sent by email (Mailpit in dev)                                                                                                   | A     | 1    | S15, S28      |
+| S80 | Real OTP mailer: 6-digit codes sent by email (Mailpit in dev)                                                                                                   | A     | 1    | S15, S28      |
 | S40 | Web shell: Next.js app, Tailwind, shadcn in `packages/ui`, API client, sign-in                                                                                  | M2    | 1    | S29, S35      |
 | S83 | Web: landing page with the campus list, `/register`; onboarding follows in its own slice                                                                        | A     | 1    | S40, S80      |
 | S84 | Passwords in the API: `user_password`, `POST /auth/register`, `/auth/sign-in`, limits (ADR 0015)                                                                | A     | 1    | S83           |

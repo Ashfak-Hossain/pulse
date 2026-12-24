@@ -27,13 +27,13 @@ export const userRoleSchema = z.enum([
 export const userStatusSchema = z.enum(['pending_profile', 'active', 'suspended', 'deleted']);
 
 /** What an emailed code may be used for. A code for one never works for another. */
-export const codePurposeSchema = z.enum(['sign_in', 'register', 'reset']);
+export const codePurposeSchema = z.enum(['register', 'reset']);
 export type CodePurpose = z.infer<typeof codePurposeSchema>;
 
 /** Body of POST /auth/otp/request. */
 export const otpRequestBodySchema = z.strictObject({
   email: signInEmailSchema,
-  purpose: codePurposeSchema.default('sign_in'),
+  purpose: codePurposeSchema,
 });
 export type OtpRequestBody = z.infer<typeof otpRequestBodySchema>;
 
@@ -59,10 +59,6 @@ const emailProof = {
 // Never trimmed: its spaces count
 const newPasswordSchema = z.string().min(passwordLimits.min).max(passwordLimits.max);
 
-/** Body of POST /auth/otp/verify. */
-export const otpVerifyBodySchema = z.strictObject(emailProof);
-export type OtpVerifyBody = z.infer<typeof otpVerifyBodySchema>;
-
 /** The signed-in user as the API returns it: only what sign-in decides, no profile fields. */
 export const authUserSchema = z.strictObject({
   id: z.uuid(),
@@ -72,10 +68,6 @@ export const authUserSchema = z.strictObject({
   status: userStatusSchema,
 });
 export type AuthUser = z.infer<typeof authUserSchema>;
-
-/** isNew is true when this verify created the account. Onboarding follows user.status. */
-export const otpVerifyResultSchema = z.strictObject({ user: authUserSchema, isNew: z.boolean() });
-export type OtpVerifyResult = z.infer<typeof otpVerifyResultSchema>;
 
 /** Body of POST /auth/register. */
 export const registerBodySchema = z.strictObject({

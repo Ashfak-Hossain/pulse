@@ -1,0 +1,38 @@
+$kind: http-request
+name: Sign in
+description: "Starts a session for the requests below and in the other folders. Signs in the student that the Auth password folder made, or signInEmail with signInPassword when they are set (an admin)."
+url: "{{baseUrl}}/auth/sign-in"
+method: POST
+headers:
+  Accept: application/json
+  Content-Type: application/json
+  Origin: "{{appOrigin}}"
+body:
+  type: json
+  content: |-
+    {"email": "{{sessionEmail}}", "password": "{{sessionPassword}}"}
+scripts:
+  - type: beforeRequest
+    code: |-
+      const env = pm.environment;
+      const own = env.get('signInEmail');
+      env.set('sessionEmail', own || env.get('registerEmail'));
+      env.set('sessionPassword', own ? env.get('signInPassword') : env.get('newPassword'));
+    language: text/javascript
+  - type: afterResponse
+    code: |-
+      pm.test('status is 200 (400: run the Auth password folder first)', () => pm.response.to.have.status(200));
+      pm.test('answers the user and nothing else', () => {
+        const body = pm.response.json();
+        pm.expect(Object.keys(body)).to.eql(['user']);
+        pm.expect(Object.keys(body.user).sort()).to.eql(['campusId', 'email', 'id', 'role', 'status']);
+        pm.expect(body.user.email).to.equal(pm.environment.get('sessionEmail'));
+      });
+      pm.test('sets both session cookies, hidden from page scripts', () => {
+        const setCookie = pm.response.headers.filter((h) => h.key.toLowerCase() === 'set-cookie').map((h) => h.value);
+        pm.expect(setCookie.some((c) => /^pulse_at=[^;]+;/.test(c) && c.includes('HttpOnly'))).to.equal(true);
+        pm.expect(setCookie.some((c) => /^pulse_rt=[^;]+;/.test(c) && c.includes('HttpOnly'))).to.equal(true);
+      });
+    language: text/javascript
+examples: .resources/Sign in.resources/examples
+order: 1000

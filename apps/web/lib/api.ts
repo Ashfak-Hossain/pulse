@@ -11,6 +11,8 @@ export class ApiRequestError extends Error {
     message: string,
     /** How long to wait, on a 429. */
     readonly retryAfterSec?: number,
+    /** Our own name for the error, e.g. ACCOUNT_EXISTS, when a screen handles it on its own. */
+    readonly code?: string,
   ) {
     super(message);
   }
@@ -97,5 +99,6 @@ async function refusal(response: Response): Promise<ApiRequestError> {
     response.status,
     body.success ? body.data.message : response.statusText,
     retryAfterSec > 0 ? retryAfterSec : undefined,
+    body.data?.code,
   );
 }

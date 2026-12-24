@@ -1,7 +1,7 @@
 $kind: http-request
 name: Wrong code
-description: A wrong, expired, used or unknown code all get this same 400, so the answer never says whether a code exists. A code allows 5 wrong tries, and only with the requestId of the request it was sent for.
-url: "{{baseUrl}}/auth/otp/verify"
+description: A wrong, expired, used or unknown code all get this same 400, and so does an address without an account, so the answer tells a guesser nothing. A code allows 5 wrong tries, and only with the requestId of the request it was sent for.
+url: "{{baseUrl}}/auth/password/reset"
 method: POST
 headers:
   Accept: application/json
@@ -10,7 +10,7 @@ headers:
 body:
   type: json
   content: |-
-    {"email": "nobody@student.aiub.edu", "requestId": "7f3c1a52-9d84-4e6b-b0a7-2c5d8e9f1a3b", "code": "000000"}
+    {"email": "nobody@student.aiub.edu", "requestId": "7f3c1a52-9d84-4e6b-b0a7-2c5d8e9f1a3b", "code": "000000", "password": "tea-boat-lamp-river"}
 scripts:
   - type: afterResponse
     code: |-
@@ -26,4 +26,4 @@ scripts:
       );
     language: text/javascript
 examples: .resources/Wrong code.resources/examples
-order: 3000
+order: 9500

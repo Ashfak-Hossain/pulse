@@ -1,6 +1,6 @@
 $kind: http-example
 request:
-  url: "{{baseUrl}}/auth/otp/verify"
+  url: "{{baseUrl}}/auth/password/reset"
   method: POST
   headers:
     Accept: application/json
@@ -9,7 +9,7 @@ request:
   body:
     type: json
     content: |-
-      {"email": "nobody@student.aiub.edu", "requestId": "7f3c1a52-9d84-4e6b-b0a7-2c5d8e9f1a3b", "code": "000000"}
+      {"email": "nobody@student.aiub.edu", "requestId": "7f3c1a52-9d84-4e6b-b0a7-2c5d8e9f1a3b", "code": "000000", "password": "tea-boat-lamp-river"}
 response:
   statusCode: 400
   statusText: Bad Request

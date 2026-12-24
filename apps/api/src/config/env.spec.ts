@@ -163,7 +163,7 @@ describe('validateEnv', () => {
     expect(validateEnv(production)).toMatchObject(production);
   });
 
-  // Without one, sign-in codes would go to the production log
+  // Without one, emailed codes would go to the production log
   it('refuses production without a mail server', () => {
     expect(() => validateEnv({ ...production, SMTP_URL: undefined, MAIL_FROM: undefined })).toThrow(
       /SMTP_URL/,

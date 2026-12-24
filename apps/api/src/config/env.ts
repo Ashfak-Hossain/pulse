@@ -6,7 +6,7 @@ const secret = z.string().regex(/^[A-Za-z0-9_-]{43,512}$/, 'must be 43+ letters,
 // Settings the API reads from the environment. Env values are always strings, so PORT is coerced
 const envSchema = z
   .object({
-    // No default: a deploy that forgets it must not boot as development and log sign-in codes
+    // No default: a deploy that forgets it must not boot as development and log emailed codes
     NODE_ENV: z.enum(['development', 'test', 'production']),
     HOST: z.string().min(1).default('127.0.0.1'),
     // 3000 belongs to the Next.js web app, which proxies /api to this port
@@ -32,7 +32,7 @@ const envSchema = z
       .string()
       .regex(/^(\/[a-z0-9-]+)+$/, 'must look like /auth or /api/auth')
       .optional(),
-    // Sends sign-in codes. Left out, they go to the log instead (development and tests only)
+    // Sends emailed codes. Left out, they go to the log instead (development and tests only)
     SMTP_URL: z.url({ protocol: /^smtps?$/ }).optional(),
     MAIL_FROM: z.email().optional(),
     // How many proxies in front of the API to believe about the caller's IP (X-Forwarded-For):
@@ -54,7 +54,7 @@ const envSchema = z
   })
   .refine((env) => env.NODE_ENV !== 'production' || env.SMTP_URL !== undefined, {
     path: ['SMTP_URL'],
-    message: 'must be set in production; without it sign-in codes go to the log',
+    message: 'must be set in production; without it emailed codes go to the log',
   })
   .refine((env) => (env.SMTP_URL === undefined) === (env.MAIL_FROM === undefined), {
     path: ['MAIL_FROM'],

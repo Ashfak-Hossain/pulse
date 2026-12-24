@@ -16,8 +16,7 @@ import {
   cookieValue,
   noLimits,
   recordingMailer,
-  requestCode,
-  signIn as signInWithCode,
+  signIn as signInOverHttp,
 } from './support/sign-in.js';
 
 const run = randomUUID().slice(0, 8);
@@ -39,7 +38,7 @@ describe('Refresh rotation and session management over HTTP', () => {
   const newEmail = (at = domain) => `student-${randomUUID().slice(0, 8)}@${at}`;
 
   const signIn = (email = newEmail(), browserCookie?: string): Promise<Device> =>
-    signInWithCode(app, mailer, origin, email, {
+    signInOverHttp(app, mailer, origin, email, {
       'User-Agent': 'e2e-browser/1.0',
       ...(browserCookie && { Cookie: browserCookie }),
     });
@@ -451,7 +450,7 @@ describe('Refresh rotation and session management over HTTP', () => {
     });
   });
 
-  describe('POST /auth/otp/verify on a browser that is already signed in', () => {
+  describe('POST /auth/sign-in on a browser that is already signed in', () => {
     it('ends the old session of that browser', async () => {
       const email = newEmail();
       const before = await signIn(email);
@@ -462,15 +461,14 @@ describe('Refresh rotation and session management over HTTP', () => {
       await listSessions(after.access).expect(200);
     });
 
-    it('keeps the old session when the new code is wrong', async () => {
+    it('keeps the old session when the password is wrong', async () => {
       const email = newEmail();
       const before = await signIn(email);
-      const { requestId } = await requestCode(app, mailer, origin, email);
       await http()
-        .post('/auth/otp/verify')
+        .post('/auth/sign-in')
         .set('Origin', origin)
         .set('Cookie', before.refresh)
-        .send({ email, requestId, code: '000000' })
+        .send({ email, password: 'not-the-password' })
         .expect(400);
 
       await listSessions(before.access).expect(200);

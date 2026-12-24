@@ -48,6 +48,12 @@ describe('api', () => {
     expect(errorMessage(error)).toBe('Too many tries. Try again in 26 minutes.');
   });
 
+  it('passes on our own name for an error', async () => {
+    const body = { statusCode: 409, error: 'Conflict', message: 'Taken', code: 'ACCOUNT_EXISTS' };
+    fakeApi({ 'POST /api/things': [{ status: 409, body }] });
+    expect(await failure('/things')).toMatchObject({ status: 409, code: 'ACCOUNT_EXISTS' });
+  });
+
   it('survives an answer that is not ours, such as a proxy page', async () => {
     fakeApi({ 'POST /api/things': [{ status: 500, body: 'Internal Server Error' }] });
     const error = await failure('/things');

@@ -17,7 +17,7 @@ import { AppModule } from '../src/app.module.js';
 import { OTP_MAILER } from '../src/auth/otp-mailer.js';
 import { RateLimiter } from '../src/auth/rate-limiter.js';
 import { DATABASE } from '../src/db/db.module.js';
-import { noLimits, recordingMailer, signIn as signInWithCode } from './support/sign-in.js';
+import { noLimits, recordingMailer, signIn as signInOverHttp } from './support/sign-in.js';
 
 const run = randomUUID().slice(0, 8);
 const origin = process.env.APP_ORIGIN ?? '';
@@ -41,7 +41,7 @@ describe('/me/vehicles and /me/trusted-contacts over HTTP', () => {
 
   async function signIn(): Promise<{ userId: string; cookie: string }> {
     const email = `rider-${randomUUID().slice(0, 8)}@${domain}`;
-    const { userId, access } = await signInWithCode(app, mailer, origin, email);
+    const { userId, access } = await signInOverHttp(app, mailer, origin, email);
     return { userId, cookie: access };
   }
 

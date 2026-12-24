@@ -56,8 +56,7 @@ export class AuthCookies {
   }
 
   /**
-   * After register, sign-in or reset, but not after a code sign-in, which is going away (ADR 0015).
-   * Signing out keeps it: that is when it is needed.
+   * After register, sign-in or reset. Signing out keeps it: that is when it is needed.
    */
   rememberBrowser(res: Response, email: string): void {
     // The refresh cookie's rules fit: only the /auth calls read it

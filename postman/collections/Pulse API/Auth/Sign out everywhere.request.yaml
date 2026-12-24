@@ -1,5 +1,5 @@
 $kind: http-request
-description: "Signs this user out on every device at once and clears this browser's cookies. Needs a live session (Verify code first)."
+description: "Signs this user out on every device at once and clears this browser's cookies. Needs a live session (Sign in first)."
 url: "{{baseUrl}}/auth/sign-out-all"
 method: POST
 headers:
@@ -8,7 +8,7 @@ headers:
 scripts:
   - type: afterResponse
     code: |-
-      pm.test('status is 204 (401: run Request code and Verify code first)', () =>
+      pm.test('status is 204 (401: run Sign in first)', () =>
         pm.response.to.have.status(204),
       );
       pm.test('clears both cookies', () => {

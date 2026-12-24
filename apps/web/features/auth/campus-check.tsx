@@ -5,32 +5,36 @@ import { Check, CircleAlert, LoaderCircle } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import { lookUpCampus } from './mutations';
 
-type CampusCheckProps = { email: string; hidden: boolean };
-
-/** Says whether the typed address belongs to a campus on Pulse, before a code is asked for. */
-export function CampusCheck({ email, hidden }: CampusCheckProps) {
+/** The campus of a typed address, looked up before a code is asked for. */
+export function useCampusOf(email: string) {
   // Waits for a pause: student.ai is a full address too, on the way to student.aiub.edu
   const typed = useSettled(email.trim(), 500);
   const domain = campusLookupBodySchema.safeParse({ email: typed }).data?.email.split('@').at(-1);
-  const { data, isPending, isError } = useQuery({
+  return useQuery({
     queryKey: ['campus-of', domain],
-    // Not the person's own address: they have not pressed "Send code" yet
+    // Not the person's own address: they have not pressed "Continue" yet
     queryFn: () => lookUpCampus(`someone@${domain}`),
     enabled: domain !== undefined,
     staleTime: Infinity,
-    // Only a hint, so it asks once and fails at once. "Send code" says what went wrong
+    // Only a hint, so it asks once and fails at once. "Continue" says what went wrong
     retry: false,
     networkMode: 'always',
     refetchOnWindowFocus: false,
     refetchOnReconnect: false,
   });
+}
 
-  const nothing = hidden || domain === undefined || isError;
+type CampusCheckProps = { campusLookup: ReturnType<typeof useCampusOf>; hidden: boolean };
+
+/** Says whether that address belongs to a campus on Pulse. */
+export function CampusCheck({ campusLookup, hidden }: CampusCheckProps) {
+  const { data, isLoading, isError } = campusLookup;
+  const nothing = hidden || isError || (!data && !isLoading);
   return (
     // Always there, or screen readers would miss the first message put into it. While it is empty,
     // -mt-6 cancels the form's gap-6
     <div role="status" className={cn(nothing && '-mt-6')}>
-      {nothing ? null : isPending ? (
+      {nothing ? null : isLoading ? (
         <Answer icon={LoaderCircle} title="Looking for your university" className="bg-muted">
           This takes a moment.
         </Answer>

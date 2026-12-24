@@ -2,7 +2,6 @@ import { cn } from '@pulse/ui/cn';
 import { Cng, type Rider } from '@pulse/ui/cng';
 import { Logo } from '@pulse/ui/logo';
 import type { ReactNode } from 'react';
-import { SkipIfSignedIn } from './skip-if-signed-in';
 
 const PANELS = {
   yellow: 'bg-live text-live-foreground',
@@ -22,7 +21,6 @@ type AuthPageProps = {
 export function AuthPage({ children, panel, headline, seats, className }: AuthPageProps) {
   return (
     <div className="grid min-h-dvh lg:grid-cols-[17fr_19fr]">
-      <SkipIfSignedIn />
       <main className="px-5 py-8 sm:px-18 sm:py-12">
         <Logo className="flex h-8 text-[1.8rem]/none" />
         <div className={cn('mt-14 max-w-105', className)}>{children}</div>

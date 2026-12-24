@@ -1,6 +1,6 @@
 # 0015 — Sign in with email and password
 
-Status: proposed
+Status: accepted
 Date: 2026-12-24
 
 ## Context
@@ -60,5 +60,8 @@ A code has a purpose (`email_otp.purpose`), so a code sent for one thing cannot 
   reset does not cancel it: a copied one gives no access, but can use up that one browser's limits.
 - A password can be reused or phished, which a code could not in the same way. This makes the
   authenticator app (S81) more important, first of all for admins.
-- The code sign-in keeps working until the web pages ask for a password (S85), then it is removed.
-  Accounts made before that have no password and set one with "Forgot password".
+- Signing in with a code alone is gone (S85). An account without a password, made before that or by
+  appointing an admin, sets its first one with "Forgot password".
+- The web page checks a new password with the same rule as the API, from
+  `@pulse/contracts/password-strength`. Its word lists are about 850 KB, so the page loads them
+  only when someone starts choosing a password, and works without them.

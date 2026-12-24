@@ -2,10 +2,9 @@ import { describe, expect, it } from 'vitest';
 import {
   otpRequestAcceptedSchema,
   otpRequestBodySchema,
-  otpVerifyBodySchema,
-  otpVerifyResultSchema,
   registerBodySchema,
   resetPasswordBodySchema,
+  signedInResultSchema,
   signInBodySchema,
 } from '../src/index.js';
 
@@ -13,39 +12,24 @@ const requestId = '7c9e6679-7425-40de-944b-e07fc1f90ae7';
 
 describe('otpRequestBodySchema', () => {
   it('lowercases the email, so one address is always one user', () => {
-    expect(otpRequestBodySchema.parse({ email: 'Student@AIUB.edu' })).toEqual({
+    expect(otpRequestBodySchema.parse({ email: 'Student@AIUB.edu', purpose: 'reset' })).toEqual({
       email: 'student@aiub.edu',
-      // The web app sends no purpose until it asks for passwords (S85)
-      purpose: 'sign_in',
+      purpose: 'reset',
     });
   });
 
   it.each([
-    {},
-    { email: 'student@aiub.edu', purpose: 'login' },
+    { purpose: undefined },
+    // Gone since S85: a code alone must not sign anyone in
+    { purpose: 'sign_in' },
     { email: 'not-an-email' },
     { email: `${'a'.repeat(250)}@aiub.edu` },
-    { email: 'student@aiub.edu', turnstileToken: 'later' },
+    { turnstileToken: 'later' },
     // One mailbox, many accounts: a ban or a reliability score could be dodged with +1, +2…
     { email: 'student+1@aiub.edu' },
-  ])('rejects %o', (body) => expect(otpRequestBodySchema.safeParse(body).success).toBe(false));
-});
-
-describe('otpVerifyBodySchema', () => {
-  it('keeps leading zeros in the code', () => {
-    const body = { email: 'student@aiub.edu', requestId, code: '004217' };
-    expect(otpVerifyBodySchema.parse(body).code).toBe('004217');
-  });
-
-  it.each(['12345', '1234567', '12345a', ' 123456', 123456])('rejects code %o', (code) =>
-    expect(
-      otpVerifyBodySchema.safeParse({ email: 'student@aiub.edu', requestId, code }).success,
-    ).toBe(false),
-  );
-
-  it('rejects unknown fields', () => {
-    const body = { email: 'student@aiub.edu', requestId, code: '123456', remember: true };
-    expect(otpVerifyBodySchema.safeParse(body).success).toBe(false);
+  ])('rejects %o', (change) => {
+    const body = { email: 'student@aiub.edu', purpose: 'register', ...change };
+    expect(otpRequestBodySchema.safeParse(body).success).toBe(false);
   });
 });
 
@@ -73,6 +57,11 @@ describe('registerBodySchema', () => {
     { password: 'x'.repeat(129) },
     { firstName: ' ' },
     { role: 'platform_admin' },
+    { code: '12345' },
+    { code: '1234567' },
+    { code: '12345a' },
+    { code: ' 123456' },
+    { code: 123456 },
   ])('rejects %o', (change) =>
     expect(registerBodySchema.safeParse({ ...body, ...change }).success).toBe(false),
   );
@@ -114,7 +103,7 @@ describe('responses', () => {
     expect(otpRequestAcceptedSchema.safeParse({ expiresInSec, requestId }).success).toBe(false),
   );
 
-  it('describes the verify answer and rejects a leaked field', () => {
+  it('describes the sign-in answer and rejects a leaked field', () => {
     const user = {
       id: '01a1c517-cf8a-7118-b504-61790070ac1a',
       campusId: 'b5bc33b9-f2eb-4d82-849f-d5605305415b',
@@ -122,17 +111,14 @@ describe('responses', () => {
       role: 'student',
       status: 'pending_profile',
     };
-    expect(otpVerifyResultSchema.parse({ user, isNew: true })).toEqual({ user, isNew: true });
-    expect(
-      otpVerifyResultSchema.safeParse({ user: { ...user, codeHash: 'x' }, isNew: true }).success,
-    ).toBe(false);
+    expect(signedInResultSchema.parse({ user })).toEqual({ user });
+    expect(signedInResultSchema.safeParse({ user: { ...user, codeHash: 'x' } }).success).toBe(
+      false,
+    );
     // platform_admin exists since S82; a role nobody defined is still refused
+    expect(signedInResultSchema.safeParse({ user: { ...user, role: 'root' } }).success).toBe(false);
     expect(
-      otpVerifyResultSchema.safeParse({ user: { ...user, role: 'root' }, isNew: true }).success,
-    ).toBe(false);
-    expect(
-      otpVerifyResultSchema.safeParse({ user: { ...user, role: 'platform_admin' }, isNew: true })
-        .success,
+      signedInResultSchema.safeParse({ user: { ...user, role: 'platform_admin' } }).success,
     ).toBe(true);
   });
 });

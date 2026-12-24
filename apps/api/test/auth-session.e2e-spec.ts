@@ -19,7 +19,7 @@ import {
   noLimits,
   recordingMailer,
   requestCode,
-  signIn as signInWithCode,
+  signIn as signInOverHttp,
 } from './support/sign-in.js';
 
 const run = randomUUID().slice(0, 8);
@@ -66,7 +66,7 @@ describe('Sessions, cookies and guards over HTTP', () => {
   async function signIn(
     email = `student-${randomUUID().slice(0, 8)}@${domain}`,
   ): Promise<SignedIn> {
-    const device = await signInWithCode(app, mailer, origin, email, {
+    const device = await signInOverHttp(app, mailer, origin, email, {
       'User-Agent': 'e2e-browser/1.0',
     });
     return {
@@ -109,7 +109,7 @@ describe('Sessions, cookies and guards over HTTP', () => {
     await owner?.$client.end();
   });
 
-  describe('POST /auth/otp/verify', () => {
+  describe('POST /auth/register', () => {
     it('sets a 15-minute access cookie and a 30-day refresh cookie, both hidden from scripts', async () => {
       const { setCookie } = await signIn();
       const access = setCookie.find((line) => line.startsWith('pulse_at='));
@@ -138,10 +138,11 @@ describe('Sessions, cookies and guards over HTTP', () => {
     const { userId } = await signIn(email);
     await owner.update(appUser).set({ status: 'suspended' }).where(eq(appUser.id, userId));
 
+    const code = await requestCode(app, mailer, origin, email, 'reset');
     const res = await http()
-      .post('/auth/otp/verify')
+      .post('/auth/password/reset')
       .set('Origin', origin)
-      .send(await requestCode(app, mailer, origin, email))
+      .send({ ...code, password: 'moon-desk-fern-cloud' })
       .expect(400);
     expect(res.headers['set-cookie']).toBeUndefined();
     // Only the session from before the suspension

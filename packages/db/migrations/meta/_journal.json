@@ -211,6 +211,13 @@
       "when": 1798094459290,
       "tag": "0029_password-reset",
       "breakpoints": true
+    },
+    {
+      "idx": 30,
+      "version": "7",
+      "when": 1798136132631,
+      "tag": "0030_end-code-sign-in",
+      "breakpoints": true
     }
   ]
 }

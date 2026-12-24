@@ -1,9 +1,5 @@
 import type { INestApplication } from '@nestjs/common';
-import {
-  type CodePurpose,
-  otpRequestAcceptedSchema,
-  otpVerifyResultSchema,
-} from '@pulse/contracts';
+import { type CodePurpose, otpRequestAcceptedSchema, signedInResultSchema } from '@pulse/contracts';
 import request from 'supertest';
 import type { App } from 'supertest/types.js';
 import type { OtpMailer } from '../../src/auth/otp-mailer.js';
@@ -50,7 +46,7 @@ export async function requestCode(
   mailer: RecordingMailer,
   origin: string,
   email: string,
-  purpose: CodePurpose = 'sign_in',
+  purpose: CodePurpose,
 ): Promise<{ email: string; requestId: string; code: string }> {
   const res = await request(app.getHttpServer())
     .post('/auth/otp/request')
@@ -61,7 +57,12 @@ export async function requestCode(
   return { email, requestId, code: mailer.codeFor(email) };
 }
 
-/** Signs in over HTTP with an emailed code (first sign-in also creates the account). */
+const PASSWORD = 'tea-boat-lamp-river';
+
+/**
+ * Signs in over HTTP. Someone new registers first, and an account without a password (an appointed
+ * admin) sets one with a reset code, as those people would.
+ */
 export async function signIn(
   app: INestApplication<App>,
   mailer: RecordingMailer,
@@ -69,14 +70,25 @@ export async function signIn(
   email: string,
   headers: Record<string, string> = {},
 ): Promise<Device> {
-  const res = await request(app.getHttpServer())
-    .post('/auth/otp/verify')
-    .set({ Origin: origin, ...headers })
-    .send(await requestCode(app, mailer, origin, email))
-    .expect(200);
+  const post = (path: string, body: object) =>
+    request(app.getHttpServer())
+      .post(path)
+      .set({ Origin: origin, ...headers })
+      .send({ email, password: PASSWORD, ...body });
+
+  let res = await post('/auth/sign-in', {});
+  if (res.status === 400) {
+    const { requestId, code } = await requestCode(app, mailer, origin, email, 'register');
+    const name = { firstName: 'Nusrat', lastName: 'Jahan' };
+    res = await post('/auth/register', { requestId, code, ...name });
+  }
+  if (res.status === 409) {
+    const { requestId, code } = await requestCode(app, mailer, origin, email, 'reset');
+    res = await post('/auth/password/reset', { requestId, code });
+  }
   const setCookie = [res.headers['set-cookie'] ?? []].flat();
   return {
-    userId: otpVerifyResultSchema.parse(res.body).user.id,
+    userId: signedInResultSchema.parse(res.body).user.id,
     access: cookieValue(setCookie, 'pulse_at'),
     refresh: cookieValue(setCookie, 'pulse_rt'),
     setCookie,

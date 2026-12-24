@@ -89,9 +89,6 @@ moment either finishes before and is ended, or sees the new hash and fails.
 The `requestId` goes only to the browser that asked, and a code is tried only with it. So a stranger's
 wrong tries count against their own requests, never against the owner's code.
 
-Until the web pages ask for a password (second half of S85), they still sign in with an emailed code
-(`POST /auth/otp/verify`).
-
 The API sends the code email itself instead of queueing a `notify.email` job. Jobs carry ids only and
 the database keeps only a hash of the code, so a worker could send it only if the plain code waited
 in RabbitMQ. The 10-minute retry would also land after the code expired. If the send fails, the API

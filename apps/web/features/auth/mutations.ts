@@ -1,8 +1,11 @@
 import type {
   CampusLookupResult,
+  CodePurpose,
   OtpRequestAccepted,
-  OtpVerifyBody,
-  OtpVerifyResult,
+  RegisterBody,
+  ResetPasswordBody,
+  SignedInResult,
+  SignInBody,
 } from '@pulse/contracts';
 import { useMutation } from '@tanstack/react-query';
 import { toast } from 'sonner';
@@ -17,7 +20,13 @@ export class UnknownCampusError extends Error {
   override readonly name = 'UnknownCampusError';
 }
 
-export type SentCode = { email: string; requestId: string; minutes: number; sentAt: number };
+export type CodeRequest = { email: string; purpose: CodePurpose };
+export type SentCode = CodeRequest & {
+  requestId: string;
+  campusName: string;
+  minutes: number;
+  sentAt: number;
+};
 
 export function useSendCode() {
   return useMutation({ mutationFn: sendCode });
@@ -28,7 +37,7 @@ export function lookUpCampus(email: string): Promise<CampusLookupResult> {
   return api<CampusLookupResult>('POST', '/campuses/lookup', { email });
 }
 
-async function sendCode(email: string): Promise<SentCode> {
+async function sendCode({ email, purpose }: CodeRequest): Promise<SentCode> {
   // The code request answers "accepted" for any address, so ask first: otherwise someone who typed
   // their private email waits for a code that never comes
   const { campus } = await lookUpCampus(email);
@@ -36,28 +45,33 @@ async function sendCode(email: string): Promise<SentCode> {
 
   const { expiresInSec, requestId } = await api<OtpRequestAccepted>('POST', '/auth/otp/request', {
     email,
+    purpose,
   });
-  return { email, requestId, minutes: Math.round(expiresInSec / 60), sentAt: Date.now() };
+  return {
+    email,
+    purpose,
+    requestId,
+    campusName: campus.name,
+    minutes: Math.round(expiresInSec / 60),
+    sentAt: Date.now(),
+  };
 }
 
-export type Name = { firstName: string; lastName: string };
+export const useSignIn = () => useStartSession<SignInBody>('/auth/sign-in');
+export const useRegister = () => useStartSession<RegisterBody>('/auth/register');
+export const useResetPassword = () => useStartSession<ResetPasswordBody>('/auth/password/reset');
 
-/** Signs in with the code. A name is saved only to an account that has not finished its profile. */
-export function useVerifyCode(name?: Name) {
+// All three answer with the session cookies, so the person is signed in afterwards
+function useStartSession<Body>(path: string) {
   return useMutation({
-    mutationFn: async (body: OtpVerifyBody) => {
-      const { user } = await api<OtpVerifyResult>('POST', '/auth/otp/verify', body);
-      // Now, not after the name: from here on the cookies are the new person's
-      tellOtherTabs();
-      if (!name || user.status !== 'pending_profile') return;
-      // The code is used up and they are signed in, so a failure here must not stop them.
-      // Onboarding asks for a name that is missing
-      await api('PATCH', '/me', name, { signal: AbortSignal.timeout(5_000) }).catch(
-        () => undefined,
-      );
-    },
+    // Forgets the password as soon as the form is gone, not 5 minutes later
+    gcTime: 0,
+    mutationFn: (body: Body) => api<SignedInResult>('POST', path, body),
     // Here, not in the form: the cookies are set, so it must run even if the form has gone
-    onSuccess: () => loadPage(nextPath(window.location.search)),
+    onSuccess: () => {
+      tellOtherTabs();
+      loadPage(nextPath(window.location.search));
+    },
   });
 }
 

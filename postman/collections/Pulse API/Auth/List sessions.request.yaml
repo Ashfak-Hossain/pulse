@@ -1,5 +1,5 @@
 $kind: http-request
-description: "Every device this user is signed in on, newest activity first. id names the device and stays the same across refreshes; current marks the one sending this request. Needs Verify code first."
+description: "Every device this user is signed in on, newest activity first. id names the device and stays the same across refreshes; current marks the one sending this request. Needs Sign in first."
 url: "{{baseUrl}}/auth/sessions"
 method: GET
 headers:
@@ -7,7 +7,7 @@ headers:
 scripts:
   - type: afterResponse
     code: |-
-      pm.test('status is 200 (401: run Request code and Verify code first)', () =>
+      pm.test('status is 200 (401: run Sign in first)', () =>
         pm.response.to.have.status(200),
       );
       pm.test('has exactly the contract fields', () => {

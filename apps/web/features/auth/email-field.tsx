@@ -1,17 +1,20 @@
 import { Field, FieldError, FieldLabel } from '@pulse/ui/field';
 import { Input } from '@pulse/ui/input';
 import { Mail } from 'lucide-react';
-import type { ComponentProps } from 'react';
+import { useId, type ComponentProps } from 'react';
 import type { FieldError as EmailError } from 'react-hook-form';
+import { typedEmailStore } from './typed-email';
 
 type EmailFieldProps = Omit<ComponentProps<'input'>, 'id' | 'type'> & {
   problem: string | undefined;
 };
 
-export function EmailField({ problem, ...props }: EmailFieldProps) {
+export function EmailField({ problem, onChange, ...props }: EmailFieldProps) {
+  // Not "email": Next keeps the last pages in the document, and a label finds the first match
+  const id = useId();
   return (
     <Field>
-      <FieldLabel htmlFor="email">University email</FieldLabel>
+      <FieldLabel htmlFor={id}>University email</FieldLabel>
       <div className="relative">
         <Mail
           aria-hidden="true"
@@ -19,17 +22,22 @@ export function EmailField({ problem, ...props }: EmailFieldProps) {
         />
         <Input
           {...props}
-          id="email"
+          id={id}
           type="email"
-          autoComplete="email"
+          // Not "email": password managers look for this one
+          autoComplete="username"
           autoFocus
           placeholder="22-00000-1@student.aiub.edu"
           className="pl-11.5"
           aria-invalid={Boolean(problem)}
-          aria-describedby="email-problem"
+          aria-describedby={`${id}-problem`}
+          onChange={(event) => {
+            typedEmailStore.setState({ email: event.target.value });
+            onChange?.(event);
+          }}
         />
       </div>
-      <FieldError id="email-problem">{problem}</FieldError>
+      <FieldError id={`${id}-problem`}>{problem}</FieldError>
     </Field>
   );
 }

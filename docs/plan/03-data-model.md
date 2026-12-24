@@ -223,18 +223,18 @@ Indexes: unique (email); (campus_id, role).
 
 ### 5.2 `email_otp`
 
-| Column      | Type          | Rules                                                                                |
-| ----------- | ------------- | ------------------------------------------------------------------------------------ |
-| id          | uuid PK       |                                                                                      |
-| campus_id   | uuid → campus | resolved from the email domain first                                                 |
-| email       | text          | **PII**, lowercase                                                                   |
-| purpose     | text          | `sign_in \| register \| reset`, default `sign_in`; a code works only for its purpose |
-| code_hash   | text          | HMAC-SHA256(code, `OTP_PEPPER`), never the code                                      |
-| attempts    | smallint      | default 0; locked at 5                                                               |
-| expires_at  | timestamptz   | created + 10 min                                                                     |
-| consumed_at | timestamptz   | nullable                                                                             |
-| ip_hash     | text          | HMAC of the IP, for abuse review                                                     |
-| created_at  | timestamptz   |                                                                                      |
+| Column      | Type          | Rules                                                  |
+| ----------- | ------------- | ------------------------------------------------------ |
+| id          | uuid PK       |                                                        |
+| campus_id   | uuid → campus | resolved from the email domain first                   |
+| email       | text          | **PII**, lowercase                                     |
+| purpose     | text          | `register \| reset`; a code works only for its purpose |
+| code_hash   | text          | HMAC-SHA256(code, `OTP_PEPPER`), never the code        |
+| attempts    | smallint      | default 0; locked at 5                                 |
+| expires_at  | timestamptz   | created + 10 min                                       |
+| consumed_at | timestamptz   | nullable                                               |
+| ip_hash     | text          | HMAC of the IP, for abuse review                       |
+| created_at  | timestamptz   |                                                        |
 
 Index: (campus_id, email, created_at desc). Retention: deleted after 24 h by `retention.purge`.
 

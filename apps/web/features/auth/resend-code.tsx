@@ -19,7 +19,7 @@ export function ResendCode({ sent, onSent, onChangeEmail }: ResendCodeProps) {
 
   const resend = () => {
     if (sendCode.isPending) return;
-    sendCode.mutate(sent.email, {
+    sendCode.mutate(sent, {
       onSuccess: (next) => {
         onSent(next);
         toast.success('We sent a new code.');
