@@ -18,10 +18,12 @@ export type RateLimit = {
   readonly windowSec: number;
 };
 
+/** One limit and whom it counts: a hash or a random id, so Redis never holds an email or an IP. */
+export type Hit = [limit: RateLimit, subject: string];
+
 /**
  * Counts hits per subject in Redis. Fails closed: when Redis cannot answer, the caller gets 503,
- * because without counts a guesser would have unlimited tries. Callers pass hashed subjects, so
- * Redis never holds an email or an IP.
+ * because without counts a guesser would have unlimited tries.
  */
 export class RateLimiter implements OnApplicationShutdown {
   private readonly logger = new Logger(RateLimiter.name);
@@ -69,6 +71,26 @@ export class RateLimiter implements OnApplicationShutdown {
     if (count > limit.max) {
       throw new RateLimitedException(typeof ttl === 'number' && ttl > 0 ? ttl : limit.windowSec);
     }
+  }
+
+  /**
+   * Counts a request under each limit, in order, and returns the hits it spent. A known browser
+   * (caller.ts) has a limit of its own and one that all known browsers of the address share. When
+   * the shared one is full it counts as a stranger: someone with copied cookies can fill it, and
+   * the owner's browser must not be worse off than one without a cookie.
+   */
+  async hitAll(stranger: Hit[], known?: { own: Hit; shared: Hit }): Promise<Hit[]> {
+    if (known) {
+      await this.hit(...known.own);
+      try {
+        await this.hit(...known.shared);
+        return [known.own, known.shared];
+      } catch (error) {
+        if (!(error instanceof RateLimitedException)) throw error;
+      }
+    }
+    for (const hit of stranger) await this.hit(...hit);
+    return known ? [known.own, ...stranger] : stranger;
   }
 
   /** Takes back one hit that should not count: a failed send, or a right password. Never throws. */

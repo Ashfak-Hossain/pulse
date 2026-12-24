@@ -1,6 +1,12 @@
 import { type INestApplication, Logger } from '@nestjs/common';
 import { Test } from '@nestjs/testing';
-import { apiErrorSchema, meSchema, signedInResultSchema } from '@pulse/contracts';
+import {
+  apiErrorSchema,
+  type CodePurpose,
+  meSchema,
+  otpRequestAcceptedSchema,
+  signedInResultSchema,
+} from '@pulse/contracts';
 import {
   appUser,
   authSession,
@@ -26,12 +32,13 @@ import { AppModule } from '../src/app.module.js';
 import { OTP_MAILER } from '../src/auth/otp-mailer.js';
 import { RateLimiter } from '../src/auth/rate-limiter.js';
 import { DATABASE } from '../src/db/db.module.js';
-import { cookieValue, recordingMailer } from './support/sign-in.js';
+import { cookieValue, recordingMailer, requestCode } from './support/sign-in.js';
 
 const origin = process.env.APP_ORIGIN ?? '';
 const run = randomUUID().slice(0, 8);
 const domain = `password-${run}.test`;
 const PASSWORD = 'tea-boat-lamp-river';
+const NEW_PASSWORD = 'moon-desk-fern-cloud';
 
 const wrongCode = {
   statusCode: 400,
@@ -71,14 +78,20 @@ describe('Email and password over HTTP', () => {
       .send(body);
   const newEmail = () => `student-${randomUUID().slice(0, 8)}@${domain}`;
 
-  async function codeFor(email: string, purpose = 'register'): Promise<string> {
-    await post('/auth/otp/request', { email, purpose }).expect(202);
-    return mailer.codeFor(email);
-  }
+  type Code = { requestId: string; code: string };
+  const codeFor = (email: string, purpose: CodePurpose = 'register'): Promise<Code> =>
+    requestCode(app, mailer, origin, email, purpose);
+  // As typed by someone who never asked for a code
+  const guess = (): Code => ({ requestId: randomUUID(), code: '123456' });
+  const wrong = ({ requestId, code }: Code): Code => ({
+    requestId,
+    code: code === '000000' ? '000001' : '000000',
+  });
 
-  const register = (email: string, code: string, change: object = {}) =>
+  const register = (email: string, { requestId, code }: Code, change: object = {}) =>
     post('/auth/register', {
       email,
+      requestId,
       code,
       password: PASSWORD,
       firstName: 'Nusrat',
@@ -87,6 +100,10 @@ describe('Email and password over HTTP', () => {
     });
   const signIn = (email: string, password = PASSWORD, ip?: string) =>
     post('/auth/sign-in', { email, password }, ip);
+  const reset = (email: string, { requestId, code }: Code, password = NEW_PASSWORD) =>
+    post('/auth/password/reset', { email, requestId, code, password });
+  const me = (access: string) => request(app.getHttpServer()).get('/me').set('Cookie', access);
+  const cookiesOf = (res: request.Response) => [res.headers['set-cookie'] ?? []].flat();
 
   async function newAccount(): Promise<string> {
     const email = newEmail();
@@ -103,6 +120,27 @@ describe('Email and password over HTTP', () => {
       .where(eq(appUser.email, email));
     return row?.hash;
   }
+
+  /** Takes a limit that has counted something to far over its maximum, for everyone it counted. */
+  async function fill(...limits: string[]): Promise<void> {
+    for (const limit of limits) {
+      const keys = await redis.keys(`rl:${limit}:*`);
+      expect(keys, limit).not.toEqual([]);
+      for (const key of keys) await redis.set(key, 10_000, 'KEEPTTL');
+    }
+  }
+
+  /** Resolves once this many queries with this text wait for a row that the test holds. */
+  const waitingOn = (text: string, count: number) =>
+    vi.waitFor(
+      async () => {
+        const waiting = await owner.execute(
+          sql`select 1 from pg_stat_activity where wait_event_type = 'Lock' and query like ${`%${text}%`}`,
+        );
+        expect(waiting.rows).toHaveLength(count);
+      },
+      { timeout: 5000 },
+    );
 
   beforeAll(async () => {
     redisContainer = await new GenericContainer('redis:8.10-alpine')
@@ -165,8 +203,7 @@ describe('Email and password over HTTP', () => {
 
     it('refuses a wrong code and creates nothing', async () => {
       const email = newEmail();
-      const code = await codeFor(email);
-      const res = await register(email, code === '000000' ? '000001' : '000000').expect(400);
+      const res = await register(email, wrong(await codeFor(email))).expect(400);
       expect(res.body).toEqual(wrongCode);
       expect(await usersWith(email)).toEqual([]);
     });
@@ -174,7 +211,7 @@ describe('Email and password over HTTP', () => {
     it('refuses a weak password without using up the code', async () => {
       const email = newEmail();
       const code = await codeFor(email);
-      // More often than codes may be tried in an hour: a refused password is not a try
+      // More often than one code may be tried: a refused password is not a try
       for (let i = 0; i < 6; i++) {
         const res = await register(email, code, { password: 'Riverside2026' }).expect(400);
         expect(apiErrorSchema.parse(res.body).code).toBe('WEAK_PASSWORD');
@@ -204,11 +241,12 @@ describe('Email and password over HTTP', () => {
     });
 
     // Otherwise a register code would sign in to an existing account without its password
-    it('keeps the two kinds of code apart', async () => {
+    it('keeps the kinds of code apart', async () => {
       const email = await newAccount();
-      const registerCode = await codeFor(email, 'register');
-      const verify = await post('/auth/otp/verify', { email, code: registerCode }).expect(400);
+      const { requestId, code } = await codeFor(email, 'register');
+      const verify = await post('/auth/otp/verify', { email, requestId, code }).expect(400);
       expect(verify.body).toEqual(wrongCode);
+      expect((await reset(email, { requestId, code }).expect(400)).body).toEqual(wrongCode);
 
       const fresh = newEmail();
       const refused = await register(fresh, await codeFor(fresh, 'sign_in')).expect(400);
@@ -216,20 +254,10 @@ describe('Email and password over HTTP', () => {
       expect(await usersWith(fresh)).toEqual([]);
     });
 
-    // Five wrong tries at one kind of code must not buy five more at the other
-    it('counts tries at a code together with /auth/otp/verify', async () => {
-      const email = newEmail();
-      for (let i = 0; i < 3; i++) await register(email, '123456').expect(400);
-      for (let i = 0; i < 2; i++) {
-        await post('/auth/otp/verify', { email, code: '123456' }).expect(400);
-      }
-      await register(email, '123456').expect(429);
-    });
-
     it('stops one IP that keeps asking for strength checks', async () => {
       const weak = { password: 'password123' };
-      await inBatches(300, () => register(newEmail(), '123456', weak).expect(400));
-      await register(newEmail(), '123456', weak).expect(429);
+      await inBatches(300, () => register(newEmail(), guess(), weak).expect(400));
+      await register(newEmail(), guess(), weak).expect(429);
     }, 30_000);
   });
 
@@ -307,15 +335,7 @@ describe('Email and password over HTTP', () => {
           .where(eq(userPassword.userId, user.id));
         // Reads the old hash, finds the password right, then waits for the row we hold
         const pending = signIn(email).then((res) => res);
-        await vi.waitFor(
-          async () => {
-            const waiting = await owner.execute(
-              sql`select 1 from pg_stat_activity where wait_event_type = 'Lock' and query like '%user_password%'`,
-            );
-            expect(waiting.rows).toHaveLength(1);
-          },
-          { timeout: 5000 },
-        );
+        await waitingOn('user_password', 1);
         return { pending };
       });
 
@@ -348,6 +368,229 @@ describe('Email and password over HTTP', () => {
     }, 30_000);
   });
 
+  describe('POST /auth/password/reset', () => {
+    it('changes the password, ends every session and signs in here', async () => {
+      const email = await newAccount();
+      const elsewhere = cookieValue(cookiesOf(await signIn(email).expect(200)), 'pulse_at');
+
+      const res = await reset(email, await codeFor(email, 'reset')).expect(200);
+      expect(signedInResultSchema.parse(res.body).user.email).toBe(email);
+      await me(cookieValue(cookiesOf(res), 'pulse_at')).expect(200);
+      await me(elsewhere).expect(401);
+      const reasons = await owner
+        .select({ reason: authSession.revokeReason })
+        .from(authSession)
+        .innerJoin(appUser, eq(appUser.id, authSession.userId))
+        .where(eq(appUser.email, email));
+      expect(reasons.map((row) => row.reason).sort()).toEqual([
+        null,
+        'password_reset',
+        'password_reset',
+      ]);
+
+      await signIn(email, PASSWORD).expect(400);
+      await signIn(email, NEW_PASSWORD).expect(200);
+    });
+
+    // Accounts made by the code sign-in, or by appointing an admin
+    it('sets the first password of an account that has none', async () => {
+      const email = newEmail();
+      await withCampus(owner, campusId, (tx) => tx.insert(appUser).values({ campusId, email }));
+      await reset(email, await codeFor(email, 'reset')).expect(200);
+      await signIn(email, NEW_PASSWORD).expect(200);
+    });
+
+    it('refuses a weak password, also one made from the name, and keeps the code', async () => {
+      const email = newEmail();
+      const names = { firstName: 'Shahriar', lastName: 'Tanvirul' };
+      await register(email, await codeFor(email), names).expect(201);
+      const code = await codeFor(email, 'reset');
+      for (const password of ['password123', 'ShahriarTanvirul']) {
+        const res = await reset(email, code, password).expect(400);
+        expect(apiErrorSchema.parse(res.body).code).toBe('WEAK_PASSWORD');
+      }
+      // Without the right code, the answer must not depend on the name
+      const stranger = await reset(email, wrong(code), 'ShahriarTanvirul').expect(400);
+      expect(stranger.body).toEqual(wrongCode);
+      await reset(email, code).expect(200);
+    });
+
+    it('gives the same answer for every kind of failure and changes nothing', async () => {
+      const email = await newAccount();
+      const used = await codeFor(email, 'reset');
+      await reset(email, used).expect(200);
+      const before = await hashOf(email);
+      const suspended = await newAccount();
+      await owner.update(appUser).set({ status: 'suspended' }).where(eq(appUser.email, suspended));
+      const nobody = newEmail();
+
+      const failures = [
+        reset(email, used, PASSWORD),
+        reset(email, wrong(await codeFor(email, 'reset')), PASSWORD),
+        reset(suspended, await codeFor(suspended, 'reset')),
+        reset(nobody, guess()),
+        reset(`student@unknown-${run}.test`, guess()),
+      ];
+      for (const res of await Promise.all(failures)) {
+        expect(res.status).toBe(400);
+        expect(res.body).toEqual(wrongCode);
+        expect(res.headers['set-cookie']).toBeUndefined();
+      }
+      expect(await hashOf(email)).toBe(before);
+      expect(await usersWith(nobody)).toEqual([]);
+    });
+
+    // The answer cannot say it, and a missing email would look like a slow one
+    it('tells an address without an account by email, and sends it no code', async () => {
+      const email = newEmail();
+      const res = await post('/auth/otp/request', { email, purpose: 'reset' }).expect(202);
+      expect(otpRequestAcceptedSchema.parse(res.body).expiresInSec).toBe(600);
+      expect(mailer.toldNoAccount).toContain(email);
+      expect(mailer.codeFor(email)).toBe('');
+    });
+
+    // The sign-in has checked the old password and holds the row while the reset arrives
+    it('ends a sign-in with the old password that runs at the same moment', async () => {
+      const email = await newAccount();
+      const [user] = await usersWith(email);
+      const code = await codeFor(email, 'reset');
+      const pending = await owner.transaction(async (tx) => {
+        await tx
+          .select()
+          .from(userPassword)
+          .where(eq(userPassword.userId, user?.id ?? ''))
+          .for('update');
+        const answers = [signIn(email).then((res) => res)];
+        await waitingOn('user_password', 1);
+        answers.push(reset(email, code).then((res) => res));
+        await waitingOn('user_password', 2);
+        return { answers };
+      });
+      const [signedIn, changed] = await Promise.all(pending.answers);
+      expect([signedIn?.status, changed?.status]).toEqual([200, 200]);
+      if (!signedIn || !changed) throw new Error('no answers');
+      await me(cookieValue(cookiesOf(signedIn), 'pulse_at')).expect(401);
+      await me(cookieValue(cookiesOf(changed), 'pulse_at')).expect(200);
+    });
+
+    // An admin's role change locks the account first and its sessions after. In the other order,
+    // the two would block each other
+    it('waits for a role change that runs at the same moment', async () => {
+      const email = await newAccount();
+      const [user] = await usersWith(email);
+      const userId = user?.id ?? '';
+      const code = await codeFor(email, 'reset');
+      const { changed } = await owner.transaction(async (tx) => {
+        await tx.select().from(appUser).where(eq(appUser.id, userId)).for('update');
+        const answer = reset(email, code).then((res) => res);
+        await waitingOn('for share of "app_user"', 1);
+        await tx
+          .update(authSession)
+          .set({ revokedAt: sql`now()`, revokeReason: 'role_changed' })
+          .where(eq(authSession.userId, userId));
+        return { changed: answer };
+      });
+      expect((await changed).status).toBe(200);
+    });
+  });
+
+  // Someone who knows an address must not be able to keep its owner out
+  describe('a browser that has signed in before', () => {
+    async function knownBrowser(email: string): Promise<string> {
+      const res = await signIn(email, PASSWORD, '203.0.113.50').expect(200);
+      const line = cookiesOf(res).find((cookie) => cookie.startsWith('pulse_browser='));
+      expect(line).toMatch(/; Path=\/auth;/);
+      expect(line).toMatch(/; HttpOnly; Secure; SameSite=Strict/);
+      return cookieValue(cookiesOf(res), 'pulse_browser');
+    }
+
+    it('signs in while the address and the IP are blocked', async () => {
+      const email = await newAccount();
+      const known = await knownBrowser(email);
+      for (let i = 0; i < 10; i++) await signIn(email, 'wrong').expect(400);
+      await signIn(email).expect(429);
+      await signIn(email).set('Cookie', known).expect(200);
+      // Known for one address only
+      const other = await newAccount();
+      for (let i = 0; i < 10; i++) await signIn(other, 'wrong').expect(400);
+      await signIn(other).set('Cookie', known).expect(429);
+
+      await fill('sign-in-email', 'sign-in-ip');
+      await signIn(email, PASSWORD, '203.0.113.51').expect(429);
+      await signIn(email).set('Cookie', known).expect(200);
+    });
+
+    it('still gets only ten wrong tries itself', async () => {
+      const email = await newAccount();
+      const known = await knownBrowser(email);
+      for (let i = 0; i < 10; i++) {
+        await signIn(email, 'wrong').set('Cookie', known).expect(400);
+      }
+      await signIn(email).set('Cookie', known).expect(429);
+      // And took nothing from the owner's other browsers
+      await signIn(email).expect(200);
+    });
+
+    it('gets a reset code after a stranger has used up the requests', async () => {
+      const email = await newAccount();
+      const known = await knownBrowser(email);
+      const ask = (ip: string) => post('/auth/otp/request', { email, purpose: 'reset' }, ip);
+      // Ten an hour for one address, and the account's own register code was the first
+      for (let i = 0; i < 5; i++) await ask('203.0.113.60').expect(202);
+      await ask('203.0.113.60').expect(429);
+      for (let i = 0; i < 4; i++) await ask('203.0.113.61').expect(202);
+      await ask('203.0.113.62').expect(429);
+
+      const res = await ask('203.0.113.60').set('Cookie', known).expect(202);
+      const { requestId } = otpRequestAcceptedSchema.parse(res.body);
+      const code = { requestId, code: mailer.codeFor(email) };
+
+      await reset(email, guess()).expect(400);
+      await fill('otp-verify-ip', 'new-password-ip');
+      await reset(email, code).expect(429);
+      await reset(email, code).set('Cookie', known).expect(200);
+    });
+
+    // Someone with copied cookies can fill the limits that all known browsers share
+    it('counts as any other browser once the known ones are over their shared limits', async () => {
+      const email = await newAccount();
+      const known = await knownBrowser(email);
+      const send = {
+        signIn: () => signIn(email).set('Cookie', known),
+        ask: () => post('/auth/otp/request', { email, purpose: 'reset' }).set('Cookie', known),
+        reset: () => reset(email, guess()).set('Cookie', known),
+      };
+      await send.signIn().expect(200);
+      await send.ask().expect(202);
+      await send.reset().expect(400);
+
+      await fill('sign-in-known-email', 'otp-request-known-email', 'new-password-known-email');
+      await send.signIn().expect(200);
+      await send.ask().expect(202);
+      await send.reset().expect(400);
+
+      await fill('sign-in-email', 'otp-request-email', 'new-password-ip');
+      await send.signIn().expect(429);
+      await send.ask().expect(429);
+      await send.reset().expect(429);
+    });
+
+    it('does not spend the requests of the other known browsers', async () => {
+      const email = await newAccount();
+      const [first, second] = [await knownBrowser(email), await knownBrowser(email)];
+      const ask = (known: string) =>
+        post('/auth/otp/request', { email, purpose: 'reset' }).set('Cookie', known);
+      for (let i = 0; i < 5; i++) await ask(first).expect(202);
+      for (let i = 0; i < 10; i++) await ask(first).expect(429);
+      await ask(second).expect(202);
+
+      const choose = (known: string) => reset(email, guess(), 'password123').set('Cookie', known);
+      await inBatches(30, () => choose(first).expect(400));
+      await choose(first).expect(429);
+      await choose(second).expect(400);
+    });
+  });
+
   it('keeps passwords and hashes out of answers, logs and events', async () => {
     const lines: unknown[] = [];
     const spies = (['log', 'warn', 'error', 'debug'] as const).map((level) =>
@@ -357,7 +600,7 @@ describe('Email and password over HTTP', () => {
     const tooLong = PASSWORD.repeat(10);
     const answers = [
       await register(email, await codeFor(email)),
-      await register(email, '123456', { password: tooLong }),
+      await register(email, guess(), { password: tooLong }),
       await signIn(email),
       await signIn(email, `${PASSWORD}-wrong`),
       await signIn(email, tooLong),

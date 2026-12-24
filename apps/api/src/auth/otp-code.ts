@@ -9,7 +9,10 @@ const CODE_SPACE = 10 ** CODE_DIGITS; // codes are 000000..999999
 /** How long a code can be used. The email tells the reader the same number. */
 export const CODE_TTL_SEC = 600;
 
-/** Two keys from one OTP_PEPPER: one for code hashes, one for IP hashes and rate-limit keys. */
+/**
+ * Two keys from one OTP_PEPPER: one for code hashes, one for IP hashes, rate-limit keys and the
+ * known-browser cookie (caller.ts). A new pepper forgets every known browser.
+ */
 export type OtpKeys = {
   readonly codeKey: Buffer;
   readonly subjectKey: Buffer;
@@ -37,7 +40,7 @@ export function hashCode(keys: OtpKeys, email: string, code: string): string {
 }
 
 /** What is hashed. Part of the hash, so an IP and an email never give the same one. */
-export type SubjectKind = 'email' | 'ip' | 'email+ip';
+export type SubjectKind = 'email' | 'ip' | 'email+ip' | 'browser';
 
 /** Redis keys and ip_hash hold only this keyed hash, never the address or the IP itself. */
 export function hashSubject(keys: OtpKeys, kind: SubjectKind, value: string): string {

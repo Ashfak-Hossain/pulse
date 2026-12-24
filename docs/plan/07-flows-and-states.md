@@ -54,8 +54,43 @@ sequenceDiagram
   end
 ```
 
-Until S85 the web pages still sign in with an emailed code (`POST /auth/otp/verify`). S85 also adds
-"Forgot password": a code to the email, then a new password, which signs out every device.
+**Forgot password**: a code to the email, then a new password. The web page sits between the user and
+the API, as above.
+
+```mermaid
+sequenceDiagram
+  autonumber
+  actor U as User
+  participant A as API
+  participant DB as PostgreSQL
+  participant M as Mail server
+  U->>A: email<br/>/auth/otp/request
+  Note over A: rate limits
+  A->>DB: save hashed code
+  A->>M: code, or "no account"
+  A-->>U: 202 + requestId
+  M-->>U: email
+  U->>A: code + new password<br/>/auth/password/reset
+  Note over A: refuse a weak<br/>password (400)
+  rect rgba(128, 128, 128, 0.15)
+    Note over A,DB: one transaction
+    A->>DB: use up the code
+    A->>DB: save new hash
+    A->>DB: end all sessions
+    A->>DB: new session
+  end
+  A-->>U: 200 + session cookies
+```
+
+The first answer is the same for every address. A refused weak password leaves the code usable. Steps
+7–10 are one transaction, with the hash first: a sign-in with the old password that runs at the same
+moment either finishes before and is ended, or sees the new hash and fails.
+
+The `requestId` goes only to the browser that asked, and a code is tried only with it. So a stranger's
+wrong tries count against their own requests, never against the owner's code.
+
+Until the web pages ask for a password (second half of S85), they still sign in with an emailed code
+(`POST /auth/otp/verify`).
 
 The API sends the code email itself instead of queueing a `notify.email` job. Jobs carry ids only and
 the database keeps only a hash of the code, so a worker could send it only if the plain code waited

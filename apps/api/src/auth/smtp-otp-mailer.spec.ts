@@ -1,19 +1,25 @@
 import type { EmailMessage } from '@pulse/mail';
 import { SmtpOtpMailer } from './smtp-otp-mailer.js';
 
+function recordingSender() {
+  const sent: EmailMessage[] = [];
+  const mailer = new SmtpOtpMailer({
+    send: (message) => {
+      sent.push(message);
+      return Promise.resolve();
+    },
+    close: () => undefined,
+  });
+  return { mailer, sent };
+}
+
 describe('SmtpOtpMailer', () => {
   it.each([
     ['sign_in', 'Your Pulse sign-in code', 'asked to sign in to Pulse'],
     ['register', 'Confirm your email for Pulse', 'asked to create a Pulse account'],
+    ['reset', 'Reset your Pulse password', 'asked for a new password'],
   ] as const)('emails a %s code that says what it is for', async (purpose, subject, reason) => {
-    const sent: EmailMessage[] = [];
-    const mailer = new SmtpOtpMailer({
-      send: (message) => {
-        sent.push(message);
-        return Promise.resolve();
-      },
-      close: () => undefined,
-    });
+    const { mailer, sent } = recordingSender();
 
     await mailer.send('student@aiub.test', '012345', purpose);
 
@@ -23,6 +29,18 @@ describe('SmtpOtpMailer', () => {
     expect(sent[0]?.text).toContain(reason);
     expect(sent[0]?.text).toMatch(/^012345$/m);
     expect(sent[0]?.text).toContain('within 10 minutes');
+  });
+
+  // Same subject as a real one: a locked phone must not show whether there is an account
+  it('says there is no account without looking different from outside', async () => {
+    const { mailer, sent } = recordingSender();
+    await mailer.sendNoAccount('student@aiub.test');
+    expect(sent[0]).toMatchObject({
+      to: 'student@aiub.test',
+      subject: 'Reset your Pulse password',
+    });
+    expect(sent[0]?.text).toContain('no Pulse account');
+    expect(sent[0]?.text).not.toMatch(/\d{6}/);
   });
 
   it('closes its connections when the app shuts down', () => {

@@ -446,7 +446,7 @@ export const emailOtp = pgTable(
     email: text('email').notNull(),
     codeHash: text('code_hash').notNull(),
     // What the code may be used for: a register code must not sign anyone in without a password
-    purpose: text('purpose', { enum: ['sign_in', 'register'] })
+    purpose: text('purpose', { enum: ['sign_in', 'register', 'reset'] })
       .notNull()
       .default('sign_in'),
     attempts: smallint('attempts').notNull().default(0),
@@ -468,7 +468,7 @@ export const emailOtp = pgTable(
     // A hex HMAC-SHA-256 is exactly 64 hex characters, so a plain code or IP never fits
     check('email_otp_code_hash_hex', sql`${table.codeHash} ~ '^[0-9a-f]{64}$'`),
     check('email_otp_ip_hash_hex', sql`${table.ipHash} ~ '^[0-9a-f]{64}$'`),
-    check('email_otp_purpose_valid', sql`${table.purpose} in ('sign_in', 'register')`),
+    check('email_otp_purpose_valid', sql`${table.purpose} in ('sign_in', 'register', 'reset')`),
     // 5 = the most wrong tries per code; verify must use the same limit
     check('email_otp_attempts_range', sql`${table.attempts} between 0 and 5`),
     // A code lives at most 15 minutes, whatever the API asks for
@@ -539,7 +539,15 @@ export const authSession = pgTable(
     rotatedAt: timestamp('rotated_at', { withTimezone: true }),
     revokedAt: timestamp('revoked_at', { withTimezone: true }),
     revokeReason: text('revoke_reason', {
-      enum: ['sign_out', 'sign_out_all', 'reuse_detected', 'suspended', 'deleted', 'role_changed'],
+      enum: [
+        'sign_out',
+        'sign_out_all',
+        'reuse_detected',
+        'suspended',
+        'deleted',
+        'role_changed',
+        'password_reset',
+      ],
     }),
     userAgent: text('user_agent'),
     ipHash: text('ip_hash').notNull(),
@@ -565,7 +573,7 @@ export const authSession = pgTable(
     check('auth_session_user_agent_length', sql`char_length(${table.userAgent}) <= 200`),
     check(
       'auth_session_revoke_reason_valid',
-      sql`${table.revokeReason} in ('sign_out', 'sign_out_all', 'reuse_detected', 'suspended', 'deleted', 'role_changed')`,
+      sql`${table.revokeReason} in ('sign_out', 'sign_out_all', 'reuse_detected', 'suspended', 'deleted', 'role_changed', 'password_reset')`,
     ),
     check(
       'auth_session_revoked_with_reason',

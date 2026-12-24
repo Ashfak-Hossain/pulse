@@ -1,0 +1,30 @@
+$kind: http-request
+name: Request reset code
+description: "Asks for a code that can only set a new password. The answer is the same 202 without an account; the email then says there is none."
+url: "{{baseUrl}}/auth/otp/request"
+method: POST
+headers:
+  Accept: application/json
+  Content-Type: application/json
+  Origin: "{{appOrigin}}"
+body:
+  type: json
+  content: |-
+    {"email": "{{registerEmail}}", "purpose": "reset"}
+scripts:
+  - type: beforeRequest
+    code: |-
+      const { v4: uuid } = require('uuid');
+      pm.environment.set('newPassword', uuid());
+    language: text/javascript
+  - type: afterResponse
+    code: |-
+      pm.test('status is 202 (429: wait Retry-After seconds)', () => pm.response.to.have.status(202));
+      pm.test('says which request the code belongs to', () => {
+        const { requestId } = pm.response.json();
+        pm.expect(requestId).to.be.a('string');
+        pm.environment.set('resetRequestId', requestId);
+      });
+    language: text/javascript
+examples: .resources/Request reset code.resources/examples
+order: 7000

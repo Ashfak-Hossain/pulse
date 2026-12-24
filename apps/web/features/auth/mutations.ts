@@ -17,7 +17,7 @@ export class UnknownCampusError extends Error {
   override readonly name = 'UnknownCampusError';
 }
 
-export type SentCode = { email: string; minutes: number; sentAt: number };
+export type SentCode = { email: string; requestId: string; minutes: number; sentAt: number };
 
 export function useSendCode() {
   return useMutation({ mutationFn: sendCode });
@@ -34,8 +34,10 @@ async function sendCode(email: string): Promise<SentCode> {
   const { campus } = await lookUpCampus(email);
   if (!campus) throw new UnknownCampusError();
 
-  const { expiresInSec } = await api<OtpRequestAccepted>('POST', '/auth/otp/request', { email });
-  return { email, minutes: Math.round(expiresInSec / 60), sentAt: Date.now() };
+  const { expiresInSec, requestId } = await api<OtpRequestAccepted>('POST', '/auth/otp/request', {
+    email,
+  });
+  return { email, requestId, minutes: Math.round(expiresInSec / 60), sentAt: Date.now() };
 }
 
 export type Name = { firstName: string; lastName: string };

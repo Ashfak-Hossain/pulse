@@ -23,7 +23,7 @@ import { hashRefreshToken } from '../src/auth/auth-tokens.js';
 import { OTP_MAILER } from '../src/auth/otp-mailer.js';
 import { RateLimiter } from '../src/auth/rate-limiter.js';
 import { DATABASE } from '../src/db/db.module.js';
-import { cookieValue, recordingMailer, signIn, type Device } from './support/sign-in.js';
+import { cookieValue, type Device, noLimits, recordingMailer, signIn } from './support/sign-in.js';
 
 const run = randomUUID().slice(0, 8);
 const origin = process.env.APP_ORIGIN ?? '';
@@ -112,7 +112,7 @@ describe('Appointing and revoking admins over HTTP', () => {
       .useFactory({ factory: () => createDb(inject('appUrl')) })
       // Rate limits have their own e2e file; here they would only need a Redis container
       .overrideProvider(RateLimiter)
-      .useValue({ hit: () => Promise.resolve() })
+      .useValue(noLimits)
       .overrideProvider(OTP_MAILER)
       .useValue(mailer)
       .compile();

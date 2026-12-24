@@ -8,7 +8,7 @@ headers:
   Origin: "{{appOrigin}}"
 body:
   type: json
-  content: '{"email": "{{otpEmail}}", "code": "{{otpCode}}"}'
+  content: '{"email": "{{otpEmail}}", "requestId": "{{otpRequestId}}", "code": "{{otpCode}}"}'
 scripts:
   - type: afterResponse
     code: |-

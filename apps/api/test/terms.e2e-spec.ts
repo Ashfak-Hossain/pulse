@@ -1,6 +1,6 @@
 import type { INestApplication } from '@nestjs/common';
 import { Test } from '@nestjs/testing';
-import { adminTermListSchema, adminTermSchema, otpVerifyResultSchema } from '@pulse/contracts';
+import { adminTermListSchema, adminTermSchema } from '@pulse/contracts';
 import {
   and,
   appUser,
@@ -18,9 +18,10 @@ import type { App } from 'supertest/types.js';
 import { inject } from 'vitest';
 import { configureApp } from '../src/app.setup.js';
 import { AppModule } from '../src/app.module.js';
-import { OTP_MAILER, type OtpMailer } from '../src/auth/otp-mailer.js';
+import { OTP_MAILER } from '../src/auth/otp-mailer.js';
 import { RateLimiter } from '../src/auth/rate-limiter.js';
 import { DATABASE } from '../src/db/db.module.js';
+import { noLimits, recordingMailer, signIn as signInWithCode } from './support/sign-in.js';
 
 const run = randomUUID().slice(0, 8);
 const origin = process.env.APP_ORIGIN ?? '';
@@ -32,13 +33,7 @@ describe('Creating and activating terms over HTTP', () => {
   let owner: Database;
   const campusA = randomUUID();
   const campusB = randomUUID();
-  const sent: { email: string; code: string }[] = [];
-  const mailer: OtpMailer = {
-    send: (email, code) => {
-      sent.push({ email, code });
-      return Promise.resolve();
-    },
-  };
+  const mailer = recordingMailer();
   const as = { adminA: '', adminB: '', studentA: '' };
 
   const http = () => request(app.getHttpServer());
@@ -68,16 +63,8 @@ describe('Creating and activating terms over HTTP', () => {
       .where(and(eq(auditLog.entityId, termId), eq(auditLog.action, 'term.activate')));
 
   async function signIn(email: string): Promise<{ userId: string; cookie: string }> {
-    await http().post('/auth/otp/request').set('Origin', origin).send({ email }).expect(202);
-    const code = sent.filter((mail) => mail.email === email).at(-1)?.code ?? '';
-    const res = await http()
-      .post('/auth/otp/verify')
-      .set('Origin', origin)
-      .send({ email, code })
-      .expect(200);
-    const setCookie = [res.headers['set-cookie'] ?? []].flat();
-    const cookie = setCookie.find((line) => line.startsWith('pulse_at='))?.split(';')[0] ?? '';
-    return { userId: otpVerifyResultSchema.parse(res.body).user.id, cookie };
+    const { userId, access } = await signInWithCode(app, mailer, origin, email);
+    return { userId, cookie: access };
   }
 
   // The role is read from the database on every request, so the existing cookie becomes an admin's
@@ -111,7 +98,7 @@ describe('Creating and activating terms over HTTP', () => {
       .useFactory({ factory: () => createDb(inject('appUrl')) })
       // Rate limits have their own e2e file; here they would only need a Redis container
       .overrideProvider(RateLimiter)
-      .useValue({ hit: () => Promise.resolve() })
+      .useValue(noLimits)
       .overrideProvider(OTP_MAILER)
       .useValue(mailer)
       .compile();

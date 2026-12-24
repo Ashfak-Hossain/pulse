@@ -21,9 +21,12 @@ scripts:
   - type: afterResponse
     code: |-
       pm.test('status is 202 (429: wait Retry-After seconds)', () => pm.response.to.have.status(202));
-      pm.test('says how long the code lives, nothing else', () =>
-        pm.expect(pm.response.json()).to.eql({ expiresInSec: 600 }),
-      );
+      pm.test('says how long the code lives and which request it belongs to', () => {
+        const body = pm.response.json();
+        pm.expect(Object.keys(body).sort()).to.eql(['expiresInSec', 'requestId']);
+        pm.expect(body.expiresInSec).to.equal(600);
+        pm.environment.set('registerRequestId', body.requestId);
+      });
     language: text/javascript
 examples: .resources/Request register code.resources/examples
 order: 1000

@@ -331,6 +331,14 @@ export async function endSessionsForRoleChange(tx: Transaction, userId: string):
 }
 
 /**
+ * Signs a user out everywhere because the password was reset. Call it after writing the new hash, in
+ * the same transaction: a sign-in with the old password locks that row, so its session exists by now.
+ */
+export async function endSessionsForPasswordReset(tx: Transaction, userId: string): Promise<void> {
+  await revoke(tx, [eq(authSession.userId, userId)], 'password_reset');
+}
+
+/**
  * Revokes every live row matching all conditions and returns how many it revoked.
  *
  * Repeated until nothing is left: under READ COMMITTED one UPDATE sees only rows committed

@@ -20,8 +20,8 @@ export function CodeForm({ sent, name, onSent, onChangeEmail }: CodeFormProps) {
   const verify = useVerifyCode(name);
   const { control, handleSubmit, setError, clearErrors, setFocus, resetField, formState } = useForm(
     {
-      resolver: zodResolver(otpVerifyBodySchema),
-      defaultValues: { email: sent.email, code: '' },
+      resolver: zodResolver(otpVerifyBodySchema.pick({ code: true })),
+      defaultValues: { code: '' },
       // Not on every key: after one wrong code it would complain about each digit of the next
       reValidateMode: 'onSubmit',
     },
@@ -31,15 +31,18 @@ export function CodeForm({ sent, name, onSent, onChangeEmail }: CodeFormProps) {
   // Stays busy after a success too, until the next page has loaded
   const busy = verify.isPending || verify.isSuccess;
 
-  const submit = handleSubmit((form) => {
+  const submit = handleSubmit(({ code }) => {
     if (busy) return;
-    verify.mutate(form, {
-      onError: (cause) => {
-        setError('code', { type: 'api', message: verifyCodeMessage(cause) });
-        // Selected, so typing starts a new code
-        setFocus('code', { shouldSelect: true });
+    verify.mutate(
+      { email: sent.email, requestId: sent.requestId, code },
+      {
+        onError: (cause) => {
+          setError('code', { type: 'api', message: verifyCodeMessage(cause) });
+          // Selected, so typing starts a new code
+          setFocus('code', { shouldSelect: true });
+        },
       },
-    });
+    );
   });
 
   return (

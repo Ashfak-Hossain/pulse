@@ -4,6 +4,8 @@ import type { CodePurpose } from '@pulse/contracts';
 /** Sends a 6-digit code: by email (SmtpOtpMailer), or to the log when no mail server is set. */
 export type OtpMailer = {
   send(email: string, code: string, purpose: CodePurpose): Promise<void>;
+  /** Instead of a reset code, when the address has no account. */
+  sendNoAccount(email: string): Promise<void>;
 };
 
 export const OTP_MAILER = Symbol('OTP_MAILER');
@@ -14,6 +16,11 @@ export class LogOtpMailer implements OtpMailer {
 
   send(email: string, code: string, purpose: CodePurpose): Promise<void> {
     this.logger.log(`Code for ${email} (${purpose}): ${code}`);
+    return Promise.resolve();
+  }
+
+  sendNoAccount(email: string): Promise<void> {
+    this.logger.log(`No account to reset for ${email}`);
     return Promise.resolve();
   }
 }

@@ -53,8 +53,11 @@ A code has a purpose (`email_otp.purpose`), so a code sent for one thing cannot 
   flood of tries from using it all.
 - A strong-looking password that has already leaked elsewhere is accepted. So are some built from
   the person's own name, such as `Nusrat@Jahan1`: the score drops, but not always below 3.
-- Someone who knows an email can still use up its limits and block that person for up to an hour.
-  S85 closes this: a browser that signed in before is not blocked, and reset codes get their own limit.
+- Limits must not let a stranger who knows an email keep its owner out. So a code is tried only with
+  the `requestId` that the asking browser got, and a browser that signed in before gets limits of its
+  own through a signed cookie. A browser that never signed in can still be blocked, for as long as
+  someone with several IPs, or on the same network, keeps trying. The cookie ends after 180 days; a
+  reset does not cancel it: a copied one gives no access, but can use up that one browser's limits.
 - A password can be reused or phished, which a code could not in the same way. This makes the
   authenticator app (S81) more important, first of all for admins.
 - The code sign-in keeps working until the web pages ask for a password (S85), then it is removed.

@@ -14,7 +14,8 @@ function recordingResponse() {
 }
 
 function cookiesFor(env: Partial<Env>): AuthCookies {
-  const config = { get: (key: keyof Env) => env[key] };
+  const all = { OTP_PEPPER: 'a'.repeat(64), ...env };
+  const config = { get: (key: keyof Env) => all[key] };
   return new AuthCookies(config as unknown as ConfigService<Env, true>);
 }
 

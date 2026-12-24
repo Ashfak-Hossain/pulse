@@ -19,6 +19,7 @@ response:
     type: json
     content: |-
       {
-        "expiresInSec": 600
+        "expiresInSec": 600,
+        "requestId": "7f3c1a52-9d84-4e6b-b0a7-2c5d8e9f1a3b"
       }
 order: 1000

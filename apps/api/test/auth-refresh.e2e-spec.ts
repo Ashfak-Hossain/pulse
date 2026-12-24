@@ -1,6 +1,6 @@
 import type { INestApplication } from '@nestjs/common';
 import { Test } from '@nestjs/testing';
-import { authSessionListSchema, otpVerifyResultSchema } from '@pulse/contracts';
+import { authSessionListSchema } from '@pulse/contracts';
 import { appUser, authSession, campus, createDb, eq, sql, type Database } from '@pulse/db';
 import { randomUUID } from 'node:crypto';
 import request from 'supertest';
@@ -9,9 +9,16 @@ import { inject } from 'vitest';
 import { configureApp } from '../src/app.setup.js';
 import { AppModule } from '../src/app.module.js';
 import { hashRefreshToken } from '../src/auth/auth-tokens.js';
-import { OTP_MAILER, type OtpMailer } from '../src/auth/otp-mailer.js';
+import { OTP_MAILER } from '../src/auth/otp-mailer.js';
 import { RateLimiter } from '../src/auth/rate-limiter.js';
 import { DATABASE } from '../src/db/db.module.js';
+import {
+  cookieValue,
+  noLimits,
+  recordingMailer,
+  requestCode,
+  signIn as signInWithCode,
+} from './support/sign-in.js';
 
 const run = randomUUID().slice(0, 8);
 const domain = `refresh-${run}.test`;
@@ -21,41 +28,21 @@ const origin = process.env.APP_ORIGIN ?? '';
 /** One signed-in browser: its two cookies as `name=value`, ready for a Cookie header. */
 type Device = { userId: string; access: string; refresh: string };
 
-const cookieValue = (setCookie: string[], name: string) =>
-  setCookie.find((line) => line.startsWith(`${name}=`))?.split(';')[0] ?? '';
 const setCookieOf = (res: request.Response) => [res.headers['set-cookie'] ?? []].flat();
 
 describe('Refresh rotation and session management over HTTP', () => {
   let app: INestApplication<App>;
   let owner: Database;
-  const sent: { email: string; code: string }[] = [];
-  const mailer: OtpMailer = {
-    send: (email, code) => {
-      sent.push({ email, code });
-      return Promise.resolve();
-    },
-  };
+  const mailer = recordingMailer();
 
   const http = () => request(app.getHttpServer());
   const newEmail = (at = domain) => `student-${randomUUID().slice(0, 8)}@${at}`;
 
-  async function signIn(email = newEmail(), browserCookie?: string): Promise<Device> {
-    await http().post('/auth/otp/request').set('Origin', origin).send({ email }).expect(202);
-    const code = sent.filter((mail) => mail.email === email).at(-1)?.code ?? '';
-    const req = http()
-      .post('/auth/otp/verify')
-      .set('Origin', origin)
-      .set('User-Agent', 'e2e-browser/1.0');
-    const res = await (browserCookie ? req.set('Cookie', browserCookie) : req)
-      .send({ email, code })
-      .expect(200);
-    const setCookie = setCookieOf(res);
-    return {
-      userId: otpVerifyResultSchema.parse(res.body).user.id,
-      access: cookieValue(setCookie, 'pulse_at'),
-      refresh: cookieValue(setCookie, 'pulse_rt'),
-    };
-  }
+  const signIn = (email = newEmail(), browserCookie?: string): Promise<Device> =>
+    signInWithCode(app, mailer, origin, email, {
+      'User-Agent': 'e2e-browser/1.0',
+      ...(browserCookie && { Cookie: browserCookie }),
+    });
 
   const refresh = (cookie: string) =>
     http().post('/auth/refresh').set('Origin', origin).set('Cookie', cookie);
@@ -173,7 +160,7 @@ describe('Refresh rotation and session management over HTTP', () => {
       .useFactory({ factory: () => createDb(inject('appUrl')) })
       // Rate limits have their own e2e file; here they would only need a Redis container
       .overrideProvider(RateLimiter)
-      .useValue({ hit: () => Promise.resolve() })
+      .useValue(noLimits)
       .overrideProvider(OTP_MAILER)
       .useValue(mailer)
       .compile();
@@ -478,12 +465,12 @@ describe('Refresh rotation and session management over HTTP', () => {
     it('keeps the old session when the new code is wrong', async () => {
       const email = newEmail();
       const before = await signIn(email);
-      await http().post('/auth/otp/request').set('Origin', origin).send({ email }).expect(202);
+      const { requestId } = await requestCode(app, mailer, origin, email);
       await http()
         .post('/auth/otp/verify')
         .set('Origin', origin)
         .set('Cookie', before.refresh)
-        .send({ email, code: '000000' })
+        .send({ email, requestId, code: '000000' })
         .expect(400);
 
       await listSessions(before.access).expect(200);
