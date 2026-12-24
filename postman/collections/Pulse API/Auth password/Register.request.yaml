@@ -10,7 +10,7 @@ headers:
 body:
   type: json
   content: |-
-    {"email": "{{registerEmail}}", "code": "{{registerCode}}", "password": "{{registerPassword}}", "firstName": "Postman", "lastName": "Student"}
+    {"email": "{{registerEmail}}", "requestId": "{{registerRequestId}}", "code": "{{registerCode}}", "password": "{{registerPassword}}", "firstName": "Postman", "lastName": "Student"}
 scripts:
   - type: afterResponse
     code: |-

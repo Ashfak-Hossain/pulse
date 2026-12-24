@@ -9,7 +9,7 @@ request:
   body:
     type: json
     content: |-
-      {"email": "postman-mi0k2x7a@student.aiub.edu", "code": "048213"}
+      {"email": "postman-mi0k2x7a@student.aiub.edu", "requestId": "7f3c1a52-9d84-4e6b-b0a7-2c5d8e9f1a3b", "code": "048213"}
 response:
   statusCode: 200
   statusText: OK

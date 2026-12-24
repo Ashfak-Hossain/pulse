@@ -1,0 +1,18 @@
+$kind: http-request
+name: Read reset code
+description: 'Not part of the Pulse API: reads the newest email to registerEmail from Mailpit, the local test inbox, and saves its 6-digit code as resetCode.'
+url: "{{mailpitUrl}}/view/latest.txt?query=to:{{registerEmail}}"
+method: GET
+scripts:
+  - type: afterResponse
+    code: |-
+      pm.test('status is 200 (404: no email yet, run Request reset code)', () => pm.response.to.have.status(200));
+      pm.test('the email is about a new password and holds a 6-digit code', () => {
+        const text = pm.response.text().replace(/\r/g, '');
+        pm.expect(text).to.include('asked for a new password');
+        const code = /^\d{6}$/m.exec(text);
+        pm.expect(code).to.not.equal(null);
+        pm.environment.set('resetCode', code[0]);
+      });
+    language: text/javascript
+order: 8000

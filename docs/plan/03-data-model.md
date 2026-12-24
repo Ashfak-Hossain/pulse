@@ -223,18 +223,18 @@ Indexes: unique (email); (campus_id, role).
 
 ### 5.2 `email_otp`
 
-| Column      | Type          | Rules                                                                       |
-| ----------- | ------------- | --------------------------------------------------------------------------- |
-| id          | uuid PK       |                                                                             |
-| campus_id   | uuid → campus | resolved from the email domain first                                        |
-| email       | text          | **PII**, lowercase                                                          |
-| purpose     | text          | `sign_in \| register`, default `sign_in`; a code works only for its purpose |
-| code_hash   | text          | HMAC-SHA256(code, `OTP_PEPPER`), never the code                             |
-| attempts    | smallint      | default 0; locked at 5                                                      |
-| expires_at  | timestamptz   | created + 10 min                                                            |
-| consumed_at | timestamptz   | nullable                                                                    |
-| ip_hash     | text          | HMAC of the IP, for abuse review                                            |
-| created_at  | timestamptz   |                                                                             |
+| Column      | Type          | Rules                                                                                |
+| ----------- | ------------- | ------------------------------------------------------------------------------------ |
+| id          | uuid PK       |                                                                                      |
+| campus_id   | uuid → campus | resolved from the email domain first                                                 |
+| email       | text          | **PII**, lowercase                                                                   |
+| purpose     | text          | `sign_in \| register \| reset`, default `sign_in`; a code works only for its purpose |
+| code_hash   | text          | HMAC-SHA256(code, `OTP_PEPPER`), never the code                                      |
+| attempts    | smallint      | default 0; locked at 5                                                               |
+| expires_at  | timestamptz   | created + 10 min                                                                     |
+| consumed_at | timestamptz   | nullable                                                                             |
+| ip_hash     | text          | HMAC of the IP, for abuse review                                                     |
+| created_at  | timestamptz   |                                                                                      |
 
 Index: (campus_id, email, created_at desc). Retention: deleted after 24 h by `retention.purge`.
 
@@ -242,20 +242,20 @@ Index: (campus_id, email, created_at desc). Retention: deleted after 24 h by `re
 
 One row per refresh token. Rotation creates a child; reusing a rotated token revokes the family.
 
-| Column        | Type            | Rules                                                                |
-| ------------- | --------------- | -------------------------------------------------------------------- |
-| id            | uuid PK         |                                                                      |
-| campus_id     | uuid → campus   |                                                                      |
-| user_id       | uuid → app_user |                                                                      |
-| family_id     | uuid            | same for every token descended from one sign-in                      |
-| token_hash    | text            | SHA-256 of the opaque token; unique                                  |
-| expires_at    | timestamptz     | created + 30 days                                                    |
-| rotated_at    | timestamptz     | set when a child is issued                                           |
-| revoked_at    | timestamptz     |                                                                      |
-| revoke_reason | text            | `sign_out \| sign_out_all \| reuse_detected \| suspended \| deleted` |
-| user_agent    | text            | shortened                                                            |
-| ip_hash       | text            |                                                                      |
-| created_at    | timestamptz     |                                                                      |
+| Column        | Type            | Rules                                                                                                  |
+| ------------- | --------------- | ------------------------------------------------------------------------------------------------------ |
+| id            | uuid PK         |                                                                                                        |
+| campus_id     | uuid → campus   |                                                                                                        |
+| user_id       | uuid → app_user |                                                                                                        |
+| family_id     | uuid            | same for every token descended from one sign-in                                                        |
+| token_hash    | text            | SHA-256 of the opaque token; unique                                                                    |
+| expires_at    | timestamptz     | created + 30 days                                                                                      |
+| rotated_at    | timestamptz     | set when a child is issued                                                                             |
+| revoked_at    | timestamptz     |                                                                                                        |
+| revoke_reason | text            | `sign_out \| sign_out_all \| reuse_detected \| suspended \| deleted \| role_changed \| password_reset` |
+| user_agent    | text            | shortened                                                                                              |
+| ip_hash       | text            |                                                                                                        |
+| created_at    | timestamptz     |                                                                                                        |
 
 Indexes: unique (token_hash); (user_id, revoked_at); (family_id).
 
@@ -1396,18 +1396,18 @@ user ids), `v_week_schedule` (a user's meetings with calendar overrides applied)
 
 Redis holds only short-lived or rebuildable data. Losing Redis loses no truth.
 
-| Key                                            | Type        | TTL           | Purpose                                                                   |
-| ---------------------------------------------- | ----------- | ------------- | ------------------------------------------------------------------------- |
-| `rl:{route}:{ipHash or userId}`                | counter     | window        | Rate limits (`@nestjs/throttler` Redis store)                             |
-| `rl:otp-request-email:{hash}`                  | counter     | 1 h           | Max 5 codes per email per hour                                            |
-| `rl:sign-in-*:{hash}`, `rl:register-ip:{hash}` | counter     | 15 min or 1 h | Password tries per email and per IP ([08](08-security-and-privacy.md) §1) |
-| `loc:{tripId}:{userId}`                        | hash        | 120 s         | Latest location (lat, lng, accuracy, ts)                                  |
-| `loc:trail:{tripId}:{userId}`                  | list (≤ 60) | trip end + 0  | Recent points for the monitor; deleted at trip end                        |
-| `flags:{campusId}`                             | hash        | 30 s          | Feature flag cache                                                        |
-| `matcher:dirty`                                | set         | none          | Campuses with new requests since the last batch                           |
-| `outlook:{campusId}:{dir}:{cell}`              | string      | 60 s          | Cached wait-or-go outlook                                                 |
-| `socket.io#…`                                  | adapter     | n/a           | Socket.IO Redis adapter channels                                          |
-| `notify:budget:{userId}:{date}`                | counter     | 36 h          | Normal/low notifications sent today                                       |
+| Key                                               | Type        | TTL           | Purpose                                                                                      |
+| ------------------------------------------------- | ----------- | ------------- | -------------------------------------------------------------------------------------------- |
+| `rl:{route}:{ipHash or userId}`                   | counter     | window        | Rate limits (`@nestjs/throttler` Redis store)                                                |
+| `rl:otp-request-*:{hash}`                         | counter     | 1 h           | Codes per email and per IP ([08](08-security-and-privacy.md) §1)                             |
+| `rl:sign-in-*:{hash}`, `rl:new-password-*:{hash}` | counter     | 15 min or 1 h | Password tries per email, per IP and per known browser ([08](08-security-and-privacy.md) §1) |
+| `loc:{tripId}:{userId}`                           | hash        | 120 s         | Latest location (lat, lng, accuracy, ts)                                                     |
+| `loc:trail:{tripId}:{userId}`                     | list (≤ 60) | trip end + 0  | Recent points for the monitor; deleted at trip end                                           |
+| `flags:{campusId}`                                | hash        | 30 s          | Feature flag cache                                                                           |
+| `matcher:dirty`                                   | set         | none          | Campuses with new requests since the last batch                                              |
+| `outlook:{campusId}:{dir}:{cell}`                 | string      | 60 s          | Cached wait-or-go outlook                                                                    |
+| `socket.io#…`                                     | adapter     | n/a           | Socket.IO Redis adapter channels                                                             |
+| `notify:budget:{userId}:{date}`                   | counter     | 36 h          | Normal/low notifications sent today                                                          |
 
 ## 16. Retention summary
 
