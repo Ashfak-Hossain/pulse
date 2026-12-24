@@ -1,0 +1,31 @@
+$kind: http-request
+name: Sign in
+description: "Email and password. Needs the account that Register made."
+url: "{{baseUrl}}/auth/sign-in"
+method: POST
+headers:
+  Accept: application/json
+  Content-Type: application/json
+  Origin: "{{appOrigin}}"
+body:
+  type: json
+  content: |-
+    {"email": "{{registerEmail}}", "password": "{{registerPassword}}"}
+scripts:
+  - type: afterResponse
+    code: |-
+      pm.test('status is 200 (400: run Register first)', () => pm.response.to.have.status(200));
+      pm.test('answers the user and nothing else', () => {
+        const body = pm.response.json();
+        pm.expect(Object.keys(body)).to.eql(['user']);
+        pm.expect(Object.keys(body.user).sort()).to.eql(['campusId', 'email', 'id', 'role', 'status']);
+        pm.expect(body.user.email).to.equal(pm.environment.get('registerEmail'));
+      });
+      pm.test('sets both session cookies, hidden from page scripts', () => {
+        const setCookie = pm.response.headers.filter((h) => h.key.toLowerCase() === 'set-cookie').map((h) => h.value);
+        pm.expect(setCookie.some((c) => /^pulse_at=[^;]+;/.test(c) && c.includes('HttpOnly'))).to.equal(true);
+        pm.expect(setCookie.some((c) => /^pulse_rt=[^;]+;/.test(c) && c.includes('HttpOnly'))).to.equal(true);
+      });
+    language: text/javascript
+examples: .resources/Sign in.resources/examples
+order: 5000

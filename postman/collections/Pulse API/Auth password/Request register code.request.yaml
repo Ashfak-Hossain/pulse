@@ -1,0 +1,29 @@
+$kind: http-request
+name: Request register code
+description: "Asks for a code that can only create an account. Picks a fresh address and a random password for the requests below. The answer is the same 202 for every address."
+url: "{{baseUrl}}/auth/otp/request"
+method: POST
+headers:
+  Accept: application/json
+  Content-Type: application/json
+  Origin: "{{appOrigin}}"
+body:
+  type: json
+  content: |-
+    {"email": "{{registerEmail}}", "purpose": "register"}
+scripts:
+  - type: beforeRequest
+    code: |-
+      const { v4: uuid } = require('uuid');
+      pm.environment.set('registerEmail', `postman-${Date.now().toString(36)}@student.aiub.edu`);
+      pm.environment.set('registerPassword', uuid());
+    language: text/javascript
+  - type: afterResponse
+    code: |-
+      pm.test('status is 202 (429: wait Retry-After seconds)', () => pm.response.to.have.status(202));
+      pm.test('says how long the code lives, nothing else', () =>
+        pm.expect(pm.response.json()).to.eql({ expiresInSec: 600 }),
+      );
+    language: text/javascript
+examples: .resources/Request register code.resources/examples
+order: 1000

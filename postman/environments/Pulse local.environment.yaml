@@ -12,6 +12,12 @@ values:
     value: ''
   - key: otpCode
     value: ''
+  - key: registerEmail
+    value: ''
+  - key: registerCode
+    value: ''
+  - key: registerPassword
+    value: ''
   - key: gateName
     value: ''
   - key: gateId
