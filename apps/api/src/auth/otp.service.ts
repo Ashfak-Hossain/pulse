@@ -7,12 +7,7 @@ import {
 } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { randomUUID } from 'node:crypto';
-import type {
-  CodePurpose,
-  OtpRequestAccepted,
-  OtpVerifyBody,
-  OtpVerifyResult,
-} from '@pulse/contracts';
+import type { CodePurpose, OtpRequestAccepted, RegisterBody } from '@pulse/contracts';
 import {
   and,
   appUser,
@@ -42,12 +37,6 @@ import {
 } from './otp-code.js';
 import { OTP_MAILER, type OtpMailer } from './otp-mailer.js';
 import { type Hit, type RateLimit, RateLimiter } from './rate-limiter.js';
-import {
-  SessionService,
-  SIGN_IN_STATUSES,
-  type SessionTokens,
-  userColumns,
-} from './session.service.js';
 
 // The email_otp CHECK allows attempts 0–5, so a code dies at exactly this many wrong tries
 const MAX_WRONG_TRIES = 5;
@@ -62,14 +51,13 @@ const LIMITS = {
   // A known browser (caller.ts) is counted by these two instead of the three above
   requestPerBrowser: { name: 'otp-request-browser', max: 5, windowSec: 3600 },
   requestPerKnownEmail: { name: 'otp-request-known-email', max: 10, windowSec: 3600 },
-  verifyPerIp: { name: 'otp-verify-ip', max: 120, windowSec: 3600 },
+  codeTryPerIp: { name: 'otp-verify-ip', max: 120, windowSec: 3600 },
 } as const satisfies Record<string, RateLimit>;
 
-/** What a right code gives: the response body and the new session's tokens (they become cookies). */
-export type CodeSignIn = { body: OtpVerifyResult; tokens: SessionTokens };
+/** What proves an address: the code from the email, and the request it was sent for. */
+type EmailProof = Pick<RegisterBody, 'email' | 'requestId' | 'code'>;
 
-/** Emailed codes: sends them, checks them, and signs in with one (until the web pages ask for a
- * password, ADR 0015). */
+/** Emailed codes: sends them and checks them. What a right one is good for is up to the caller. */
 @Injectable()
 export class OtpService {
   private readonly logger = new Logger(OtpService.name);
@@ -79,7 +67,6 @@ export class OtpService {
     @Inject(DATABASE) private readonly db: Database,
     config: ConfigService<Env, true>,
     private readonly limiter: RateLimiter,
-    private readonly sessions: SessionService,
     private readonly campuses: CampusService,
     @Inject(OTP_MAILER) private readonly mailer: OtpMailer,
   ) {
@@ -165,15 +152,6 @@ export class OtpService {
     throw new ServiceUnavailableException('The code could not be sent; try again shortly');
   }
 
-  /** A right code signs in (and creates the user the first time). Every failure is one 400. */
-  async verify(proof: OtpVerifyBody, caller: Caller): Promise<CodeSignIn> {
-    await this.countTry(proof.email, caller);
-    const campus = await this.campuses.forEmail(proof.email);
-    const signedIn = campus ? await this.signInWithCode(campus.id, proof, caller) : undefined;
-    if (!signedIn) throw wrongCode();
-    return signedIn;
-  }
-
   /**
    * Counts one try at a code. Call it before useCode, whatever the code is for. Not counted per
    * email: a stranger could spend that. A known browser is not counted at all: each code allows
@@ -181,7 +159,7 @@ export class OtpService {
    */
   async countTry(email: string, caller: Caller): Promise<void> {
     if (knownBrowser(this.keys, email, caller)) return;
-    await this.limiter.hit(LIMITS.verifyPerIp, hashIp(this.keys, caller.ip));
+    await this.limiter.hit(LIMITS.codeTryPerIp, hashIp(this.keys, caller.ip));
   }
 
   /**
@@ -190,7 +168,7 @@ export class OtpService {
    */
   async useCode(
     tx: Transaction,
-    { email, requestId, code }: OtpVerifyBody,
+    { email, requestId, code }: EmailProof,
     purpose: CodePurpose,
   ): Promise<boolean> {
     // Locks every live code, because a right one uses up the others too. Always in id order, or two
@@ -230,25 +208,6 @@ export class OtpService {
       );
     return true;
   }
-
-  /** The signed-in user (created on first sign-in) and a new session, or undefined for any failure. */
-  private signInWithCode(
-    campusId: string,
-    proof: OtpVerifyBody,
-    caller: Caller,
-  ): Promise<CodeSignIn | undefined> {
-    return withCampus(this.db, campusId, async (tx) => {
-      if (!(await this.useCode(tx, proof, 'sign_in'))) return undefined;
-      const verified = await findOrCreateUser(tx, campusId, proof.email);
-      // A blocked account gets the same 400 as a wrong code, and no session
-      if (!verified || !SIGN_IN_STATUSES.includes(verified.user.status)) return undefined;
-
-      // Same transaction: a new user and their first session commit together, or neither does
-      const ipHash = hashIp(this.keys, caller.ip);
-      const tokens = await this.sessions.start(tx, verified.user, ipHash, caller.userAgent);
-      return { body: verified, tokens };
-    });
-  }
 }
 
 /**
@@ -257,27 +216,4 @@ export class OtpService {
  */
 export function wrongCode(): BadRequestException {
   return new BadRequestException('Invalid or expired code');
-}
-
-// Insert decides isNew: no "exists?" SELECT first, which would race with a second sign-in.
-// No ON CONFLICT DO UPDATE: sign-in never changes an existing account
-async function findOrCreateUser(
-  tx: Transaction,
-  campusId: string,
-  email: string,
-): Promise<OtpVerifyResult | undefined> {
-  const [created] = await tx
-    .insert(appUser)
-    .values({ campusId, email })
-    .onConflictDoNothing({ target: appUser.email })
-    .returning(userColumns);
-  if (created) return { user: created, isNew: true };
-
-  // Under RLS this finds nothing when the address belongs to a user of another campus
-  const [existing] = await tx
-    .select(userColumns)
-    .from(appUser)
-    .where(eq(appUser.email, email))
-    .limit(1);
-  return existing ? { user: existing, isNew: false } : undefined;
 }

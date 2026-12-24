@@ -445,10 +445,8 @@ export const emailOtp = pgTable(
       .references(() => campus.id),
     email: text('email').notNull(),
     codeHash: text('code_hash').notNull(),
-    // What the code may be used for: a register code must not sign anyone in without a password
-    purpose: text('purpose', { enum: ['sign_in', 'register', 'reset'] })
-      .notNull()
-      .default('sign_in'),
+    // What the code may be used for: a register code must not change anyone's password
+    purpose: text('purpose', { enum: ['register', 'reset'] }).notNull(),
     attempts: smallint('attempts').notNull().default(0),
     expiresAt: timestamp('expires_at', { withTimezone: true }).notNull(),
     consumedAt: timestamp('consumed_at', { withTimezone: true }),
@@ -458,7 +456,7 @@ export const emailOtp = pgTable(
   },
   (table) => [
     // Starts with campus_id: covers the RLS filter and the campus foreign key, and still
-    // serves verify's "newest code for this email" lookup
+    // serves the lookup of an email's live codes
     index('email_otp_campus_email_created_idx').on(
       table.campusId,
       table.email,
@@ -468,8 +466,8 @@ export const emailOtp = pgTable(
     // A hex HMAC-SHA-256 is exactly 64 hex characters, so a plain code or IP never fits
     check('email_otp_code_hash_hex', sql`${table.codeHash} ~ '^[0-9a-f]{64}$'`),
     check('email_otp_ip_hash_hex', sql`${table.ipHash} ~ '^[0-9a-f]{64}$'`),
-    check('email_otp_purpose_valid', sql`${table.purpose} in ('sign_in', 'register', 'reset')`),
-    // 5 = the most wrong tries per code; verify must use the same limit
+    check('email_otp_purpose_valid', sql`${table.purpose} in ('register', 'reset')`),
+    // 5 = the most wrong tries per code; OtpService must use the same limit
     check('email_otp_attempts_range', sql`${table.attempts} between 0 and 5`),
     // A code lives at most 15 minutes, whatever the API asks for
     check(

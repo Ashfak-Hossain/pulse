@@ -23,7 +23,7 @@ import { AppModule } from '../src/app.module.js';
 import { OTP_MAILER } from '../src/auth/otp-mailer.js';
 import { RateLimiter } from '../src/auth/rate-limiter.js';
 import { DATABASE } from '../src/db/db.module.js';
-import { noLimits, recordingMailer, signIn as signInWithCode } from './support/sign-in.js';
+import { noLimits, recordingMailer, signIn as signInOverHttp } from './support/sign-in.js';
 
 const run = randomUUID().slice(0, 8);
 const origin = process.env.APP_ORIGIN ?? '';
@@ -58,9 +58,10 @@ describe('/me and /me/preferences over HTTP', () => {
       .from(outboxEvent)
       .where(and(eq(outboxEvent.aggregateId, userId), eq(outboxEvent.type, 'ProfileChanged')));
 
-  async function signIn(): Promise<{ userId: string; cookie: string }> {
-    const email = `rider-${randomUUID().slice(0, 8)}@${domain}`;
-    const { userId, access } = await signInWithCode(app, mailer, origin, email);
+  const newEmail = () => `rider-${randomUUID().slice(0, 8)}@${domain}`;
+
+  async function signIn(email = newEmail()): Promise<{ userId: string; cookie: string }> {
+    const { userId, access } = await signInOverHttp(app, mailer, origin, email);
     return { userId, cookie: access };
   }
 
@@ -114,7 +115,10 @@ describe('/me and /me/preferences over HTTP', () => {
   });
 
   it('flips a new user to active once the profile is complete, with one ProfileChanged row each time', async () => {
-    const { userId, cookie } = await signIn();
+    // Register asks for the names, so only an account made another way (an appointed admin) has none
+    const email = newEmail();
+    await owner.insert(appUser).values({ campusId, email });
+    const { userId, cookie } = await signIn(email);
     const patch = (body: object) =>
       http().patch('/me').set('Origin', origin).set('Cookie', cookie).send(body);
 
@@ -128,7 +132,12 @@ describe('/me and /me/preferences over HTTP', () => {
       (await patch({ lastName: 'Jahan', gender: 'female', phone: '+8801000000001' }).expect(200))
         .body,
     );
-    expect(done).toMatchObject({ status: 'active', lastName: 'Jahan', phone: '+8801000000001' });
+    expect(done).toMatchObject({
+      status: 'active',
+      firstName: 'Nusrat',
+      lastName: 'Jahan',
+      phone: '+8801000000001',
+    });
 
     const events = await profileEvents(userId);
     expect(events).toHaveLength(2);
@@ -194,7 +203,10 @@ describe('/me and /me/preferences over HTTP', () => {
   });
 
   it('PATCH changes only the fields sent and keeps the home without asking for the pin again', async () => {
-    const { userId, cookie } = await signIn();
+    // Register asks for the names, so only an account made another way (an appointed admin) has none
+    const email = newEmail();
+    await owner.insert(appUser).values({ campusId, email });
+    const { userId, cookie } = await signIn(email);
     const patch = (body: object) =>
       http().patch('/me/preferences').set('Origin', origin).set('Cookie', cookie).send(body);
     const homeCellOf = async () =>

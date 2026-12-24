@@ -17,10 +17,6 @@ export const OTP_SMTP: SmtpSettings = {
 
 // No code in the subject: a locked phone shows it to anyone nearby
 const TEXTS = {
-  sign_in: {
-    subject: 'Your Pulse sign-in code',
-    reason: 'Someone asked to sign in to Pulse with this email address.',
-  },
   register: {
     subject: 'Confirm your email for Pulse',
     reason: 'Someone asked to create a Pulse account with this email address.',

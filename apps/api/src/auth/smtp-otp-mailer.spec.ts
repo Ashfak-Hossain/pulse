@@ -15,7 +15,6 @@ function recordingSender() {
 
 describe('SmtpOtpMailer', () => {
   it.each([
-    ['sign_in', 'Your Pulse sign-in code', 'asked to sign in to Pulse'],
     ['register', 'Confirm your email for Pulse', 'asked to create a Pulse account'],
     ['reset', 'Reset your Pulse password', 'asked for a new password'],
   ] as const)('emails a %s code that says what it is for', async (purpose, subject, reason) => {

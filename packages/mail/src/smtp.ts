@@ -7,7 +7,7 @@ export interface EmailMessage {
 }
 
 /**
- * What each app sets for itself: a person waits for a sign-in code, nobody waits for a job. The
+ * What each app sets for itself: a person waits for an emailed code, nobody waits for a job. The
  * timeouts (ms) make a mail server that stops answering fail the send.
  */
 export interface SmtpSettings {
@@ -41,7 +41,7 @@ export function createSmtpSender(url: string, from: string, settings: SmtpSettin
 /**
  * One options object: with a URL string first, nodemailer reads a second argument as message
  * defaults and the timeouts would be ignored. Plain smtp:// to another machine must upgrade to TLS
- * or fail; nodemailer otherwise sends the login and the sign-in code in clear text when the server's
+ * or fail; nodemailer otherwise sends the login and the emailed code in clear text when the server's
  * STARTTLS offer is missing (or stripped on the way). Mailpit on this machine has no TLS.
  */
 export function transportOptions(url: string, settings: Omit<SmtpSettings, 'sendTimeout'>) {

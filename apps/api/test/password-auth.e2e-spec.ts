@@ -240,18 +240,15 @@ describe('Email and password over HTTP', () => {
       expect(await usersWith(email)).toHaveLength(1);
     });
 
-    // Otherwise a register code would sign in to an existing account without its password
+    // Otherwise a register code would open an existing account without its password
     it('keeps the kinds of code apart', async () => {
       const email = await newAccount();
       const { requestId, code } = await codeFor(email, 'register');
-      const verify = await post('/auth/otp/verify', { email, requestId, code }).expect(400);
-      expect(verify.body).toEqual(wrongCode);
       expect((await reset(email, { requestId, code }).expect(400)).body).toEqual(wrongCode);
 
-      const fresh = newEmail();
-      const refused = await register(fresh, await codeFor(fresh, 'sign_in')).expect(400);
+      // Not 409: a reset code does not even prove enough to hear that the account exists
+      const refused = await register(email, await codeFor(email, 'reset')).expect(400);
       expect(refused.body).toEqual(wrongCode);
-      expect(await usersWith(fresh)).toEqual([]);
     });
 
     it('stops one IP that keeps asking for strength checks', async () => {

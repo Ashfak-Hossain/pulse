@@ -98,7 +98,10 @@ beforeAll(async () => {
   ]);
 });
 
-/** Signs in over HTTP with the code from the email in Mailpit and returns the access cookie. */
+/**
+ * Sets the admin's first password over HTTP with the code from the email in Mailpit, as an appointed
+ * admin does, and returns the access cookie.
+ */
 async function signIn(email: string): Promise<string> {
   const from = api.lines.length;
   const post = (path: string, body: object) =>
@@ -107,7 +110,7 @@ async function signIn(email: string): Promise<string> {
       headers: { 'content-type': 'application/json', origin: appOrigin },
       body: JSON.stringify(body),
     });
-  const accepted = await post('/auth/otp/request', { email });
+  const accepted = await post('/auth/otp/request', { email, purpose: 'reset' });
   expect(accepted.status).toBe(202);
   const { requestId } = (await accepted.json()) as { requestId: string };
   // The API answers after the mail server took the email, so it is already there
@@ -116,9 +119,14 @@ async function signIn(email: string): Promise<string> {
   expect(code).toMatch(/^\d{6}$/);
   const logged = api.lines.slice(from).map((line) => line.text);
   expect(logged.filter((text) => text.includes(email) || text.includes(code))).toEqual([]);
-  const verified = await post('/auth/otp/verify', { email, requestId, code });
-  expect(verified.status).toBe(200);
-  const cookie = verified.headers.getSetCookie().find((c) => c.startsWith('pulse_at='));
+  const reset = await post('/auth/password/reset', {
+    email,
+    requestId,
+    code,
+    password: 'tea-boat-lamp-river',
+  });
+  expect(reset.status).toBe(200);
+  const cookie = reset.headers.getSetCookie().find((c) => c.startsWith('pulse_at='));
   return cookie?.split(';')[0] ?? '';
 }
 

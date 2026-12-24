@@ -16,6 +16,7 @@ describe('app_user and email_otp', () => {
   const otp = (campusId: string, email: string) => ({
     campusId,
     email,
+    purpose: 'register' as const,
     codeHash: hash('a'),
     ipHash: hash('b'),
     expiresAt: new Date(Date.now() + 10 * 60_000),
@@ -110,24 +111,20 @@ describe('app_user and email_otp', () => {
     expect(await change({ consumedAt: new Date(Date.now() + 60_000) })).toBe('23514');
   });
 
-  it('gives a code a known purpose, sign_in by default, that the app cannot change later', async () => {
-    const [row] = await owner
-      .insert(emailOtp)
-      .values(otp(a.id, userA.email))
-      .returning({ purpose: emailOtp.purpose });
-    expect(row?.purpose).toBe('sign_in');
+  it('gives a code a known purpose that the app cannot change later', async () => {
     for (const purpose of ['register', 'reset'] as const)
       expect(
         await inA((tx) => tx.insert(emailOtp).values({ ...otp(a.id, userA.email), purpose })),
       ).toBeUndefined();
-    // A register code turned into a sign-in code would skip the password
-    expect(await inA((tx) => tx.update(emailOtp).set({ purpose: 'sign_in' }))).toBe('42501');
+    // Anyone can ask for a register code for a new address; a reset code opens an account
+    expect(await inA((tx) => tx.update(emailOtp).set({ purpose: 'reset' }))).toBe('42501');
     // Raw SQL, so the database CHECK is tested rather than the TypeScript enum
-    expect(
-      await pgErrorCode(
-        owner.execute(sql`update email_otp set purpose = 'other' where campus_id = ${a.id}`),
-      ),
-    ).toBe('23514');
+    for (const purpose of ['sign_in', 'other'])
+      expect(
+        await pgErrorCode(
+          owner.execute(sql`update email_otp set purpose = ${purpose} where campus_id = ${a.id}`),
+        ),
+      ).toBe('23514');
   });
 
   it('keeps one user per address across campuses, stored in lowercase', async () => {
