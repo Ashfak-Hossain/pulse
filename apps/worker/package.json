@@ -12,19 +12,19 @@
     "test:int": "vitest run --config vitest.config.int.ts"
   },
   "dependencies": {
-    "@platformatic/kafka": "^2.17.0",
+    "@platformatic/kafka": "^2.23.0",
     "@pulse/db": "workspace:*",
     "@pulse/events": "workspace:*",
     "@pulse/jobs": "workspace:*",
     "@pulse/mail": "workspace:*",
-    "amqplib": "^2.4.1",
+    "amqplib": "^2.4.4",
     "pino": "^10.4.0",
     "uuid": "^14.0.3",
     "zod": "catalog:"
   },
   "devDependencies": {
     "fast-check": "catalog:",
-    "testcontainers": "^12.2.2",
+    "testcontainers": "^12.2.3",
     "typescript": "catalog:",
     "vitest": "catalog:"
   }
