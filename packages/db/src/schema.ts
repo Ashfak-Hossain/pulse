@@ -445,6 +445,10 @@ export const emailOtp = pgTable(
       .references(() => campus.id),
     email: text('email').notNull(),
     codeHash: text('code_hash').notNull(),
+    // What the code may be used for: a register code must not sign anyone in without a password
+    purpose: text('purpose', { enum: ['sign_in', 'register'] })
+      .notNull()
+      .default('sign_in'),
     attempts: smallint('attempts').notNull().default(0),
     expiresAt: timestamp('expires_at', { withTimezone: true }).notNull(),
     consumedAt: timestamp('consumed_at', { withTimezone: true }),
@@ -464,6 +468,7 @@ export const emailOtp = pgTable(
     // A hex HMAC-SHA-256 is exactly 64 hex characters, so a plain code or IP never fits
     check('email_otp_code_hash_hex', sql`${table.codeHash} ~ '^[0-9a-f]{64}$'`),
     check('email_otp_ip_hash_hex', sql`${table.ipHash} ~ '^[0-9a-f]{64}$'`),
+    check('email_otp_purpose_valid', sql`${table.purpose} in ('sign_in', 'register')`),
     // 5 = the most wrong tries per code; verify must use the same limit
     check('email_otp_attempts_range', sql`${table.attempts} between 0 and 5`),
     // A code lives at most 15 minutes, whatever the API asks for
@@ -474,6 +479,40 @@ export const emailOtp = pgTable(
     // Same campus rule as app_user. Grants (0015) leave only attempts and consumed_at updatable,
     // and a trigger makes those one-way
     pgPolicy('email_otp_campus', {
+      for: 'all',
+      to: pulseApp,
+      using: sql`${table.campusId} = ${currentCampusId}`,
+      withCheck: sql`${table.campusId} = ${currentCampusId}`,
+    }),
+  ],
+);
+
+// A user's password, only ever as an Argon2id hash. Its own table, so no query on app_user can
+// return a hash by accident. No row: the user has not set a password yet
+export const userPassword = pgTable(
+  'user_password',
+  {
+    userId: uuid('user_id').primaryKey(),
+    campusId: uuid('campus_id')
+      .notNull()
+      .references(() => campus.id),
+    passwordHash: text('password_hash').notNull(),
+    // Set by the set_updated_at trigger (migration 0028); never write it
+    updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
+  },
+  (table) => [
+    foreignKey({
+      name: 'user_password_user_campus_fk',
+      columns: [table.userId, table.campusId],
+      foreignColumns: [appUser.id, appUser.campusId],
+    }).onDelete('cascade'),
+    // The text argon2 writes: settings, salt, hash. A plain password never fits
+    check(
+      'user_password_hash_argon2id',
+      sql`${table.passwordHash} ~ '^[$]argon2id[$]v=19[$]m=[0-9]+,t=[0-9]+,p=[0-9]+[$][A-Za-z0-9+/]{22,}[$][A-Za-z0-9+/]{43,}$'`,
+    ),
+    // Grants (0028) leave only password_hash updatable, and no delete
+    pgPolicy('user_password_campus', {
       for: 'all',
       to: pulseApp,
       using: sql`${table.campusId} = ${currentCampusId}`,

@@ -1,5 +1,5 @@
 import { randomUUID } from 'node:crypto';
-import { Inject, Injectable } from '@nestjs/common';
+import { Inject, Injectable, Logger } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { isAdminRole, type AuthSessionList, type AuthUser } from '@pulse/contracts';
 import {
@@ -45,14 +45,15 @@ export const SIGN_IN_STATUSES: readonly AuthUser['status'][] = ['pending_profile
 const REUSE_GRACE_SEC = 10;
 
 // Admins can change a campus's setup (platform admins every campus's), so a stolen admin cookie
-// must stop working the same day: their sign-in ends 12 hours after the code was entered and
+// must stop working the same day: their sign-in ends 12 hours after they signed in and
 // refreshing never extends it. Everyone else slides 30 days, so a phone in daily use stays signed in
 const ADMIN_SESSION_ENDS = sql`now() + interval '12 hours'`;
 const SLIDING_SESSION_ENDS = sql`now() + interval '30 days'`;
 
 type RevokeReason = NonNullable<typeof authSession.$inferSelect.revokeReason>;
 
-const userColumns = {
+/** What sign-in answers about a user (AuthUser). */
+export const userColumns = {
   id: appUser.id,
   campusId: appUser.campusId,
   email: appUser.email,
@@ -66,6 +67,7 @@ const userColumns = {
  */
 @Injectable()
 export class SessionService {
+  private readonly logger = new Logger(SessionService.name);
   private readonly key: Uint8Array;
 
   constructor(
@@ -75,7 +77,7 @@ export class SessionService {
     this.key = accessKey(config.get('JWT_SECRET', { infer: true }));
   }
 
-  /** Runs inside verify's transaction, so a new user and their first session commit together. */
+  /** Runs inside the caller's transaction, so a new user and their first session commit together. */
   start(
     tx: Transaction,
     user: AuthUser,
@@ -214,6 +216,20 @@ export class SessionService {
       const tokenHash = hashRefreshToken(tokens.refreshToken);
       await withCampus(this.db, campusId, (tx) =>
         revokeFamilyOf(tx, [eq(authSession.tokenHash, tokenHash)]),
+      );
+    }
+  }
+
+  /**
+   * Ends this browser's old session after a new sign-in, instead of leaving it alive. Never
+   * throws: the new session is already committed, so a failed cleanup must not fail the sign-in.
+   */
+  async endReplaced(tokens: Partial<SessionTokens>): Promise<void> {
+    try {
+      await this.signOut(tokens);
+    } catch (error) {
+      this.logger.warn(
+        `Old session not revoked: ${error instanceof Error ? error.name : 'unknown'}`,
       );
     }
   }

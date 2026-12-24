@@ -6,17 +6,20 @@ reliability score.
 
 ## 1. Authentication
 
-| Item          | Design                                                                                                                                                       |
-| ------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| Sign-in       | 6-digit code to a campus email. Only domains in `campus.email_domains` are accepted. No passwords, never portal passwords.                                   |
-| Code storage  | `HMAC-SHA256(code, OTP_PEPPER)`; expires in 10 min; 5 wrong attempts lock it; constant-time compare.                                                         |
-| Rate limits   | 5 codes/hour/email, 20/hour/IP, 10 verify attempts/hour/IP. Responses identical for unknown domains (no account probing).                                    |
-| Bot check     | Cloudflare Turnstile on `/auth/otp/request`, behind flag `auth.turnstile` (fallback: stricter IP limits).                                                    |
-| Access token  | JWT HS256, 15 min, claims `sub, campusId, role, sid, kid`. In cookie `pulse_at`. Checked on every request; `sid` must not be revoked (cached 60 s in Redis). |
-| Refresh token | 256-bit random, stored as SHA-256. Rotated on every use. Reuse of a rotated token → revoke the whole family (likely theft) and sign out.                     |
-| Cookies       | `httpOnly; Secure; SameSite=Lax` (access), `SameSite=Strict; Path=/api/auth` (refresh). Same origin via the proxy, so no CORS for the browser.               |
-| CSRF          | SameSite plus an `Origin` header check on every non-GET request.                                                                                             |
-| Suspension    | Suspending a user revokes all sessions in the same transaction; the access token dies within 15 min (or at once via the `sid` check).                        |
+| Item            | Design                                                                                                                                                                                                      |
+| --------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Sign-in         | Campus email and password (ADR 0015). Only domains in `campus.email_domains` are accepted; never portal passwords. A 6-digit emailed code confirms the address when the account is created.                 |
+| Passwords       | 10–128 characters, `zxcvbn-ts` score 3 of 4 or more, with the email, names and campus as easy guesses. Stored as Argon2id (19 MiB, 2 passes, 1 lane) in `user_password`; never in a log, event or response. |
+| Failed sign-in  | One 400 for unknown email, wrong password, no password and suspended, after the same work (a dummy hash when there is none), so neither text nor time tells who has an account.                             |
+| Code storage    | `HMAC-SHA256(code, OTP_PEPPER)`; expires in 10 min; 5 wrong attempts lock it; constant-time compare; works only for the purpose it was sent for.                                                            |
+| Code limits     | Requests: 5/hour/email, 60/hour/IP. Tries: 5/hour/email, 120/hour/IP. Responses identical for unknown domains (no account probing).                                                                         |
+| Password limits | Wrong tries: 10 per 15 min for one email from one IP, 100/hour/email, 300/hour/IP (a campus shares one). Registering: 300/hour/IP. An IPv6 /64 network counts as one IP. No lasting lock.                   |
+| Bot check       | Cloudflare Turnstile on `/auth/otp/request`, behind flag `auth.turnstile`, from S54 (fallback: stricter IP limits).                                                                                         |
+| Access token    | JWT HS256, 15 min, claims `sub, campusId, role, sid, kid`. In cookie `pulse_at`. Checked on every request; `sid` must not be revoked (cached 60 s in Redis).                                                |
+| Refresh token   | 256-bit random, stored as SHA-256. Rotated on every use. Reuse of a rotated token → revoke the whole family (likely theft) and sign out.                                                                    |
+| Cookies         | `httpOnly; Secure; SameSite=Lax` (access), `SameSite=Strict; Path=/api/auth` (refresh). Same origin via the proxy, so no CORS for the browser.                                                              |
+| CSRF            | SameSite plus an `Origin` header check on every non-GET request.                                                                                                                                            |
+| Suspension      | Suspending a user revokes all sessions in the same transaction; the access token dies within 15 min (or at once via the `sid` check).                                                                       |
 
 ## 2. Authorisation: three walls
 
@@ -96,24 +99,28 @@ builds, pinned GitHub Action SHAs, least-privilege `permissions:` per workflow.
 
 ## 8. Threat model (short)
 
-| Threat                                  | Mitigation                                                                                         |
-| --------------------------------------- | -------------------------------------------------------------------------------------------------- |
-| Outsider signs up                       | Campus email domains only; OTP; Turnstile                                                          |
-| OTP brute force                         | 5 attempts, 10 min expiry, per-email and per-IP limits                                             |
-| Stolen refresh token                    | Rotation + reuse detection revokes the family                                                      |
-| Cross-campus data leak by a buggy query | RLS with `FORCE`; app role cannot bypass; guard test fails if a table lacks a policy               |
-| Stalking via the app                    | Coarse home cells; co-rider info only after matching; blocks; reports; location only during a trip |
-| Money manipulation                      | Append-only ledger; deferred zero-sum check; members confirm fares; disputes; idempotency keys     |
-| Fake class change to disrupt crews      | Instructor reports apply; student reports need a second student or an admin                        |
-| Prompt injection via a timetable file   | The model only produces JSON; the validator decides; an admin approves; no tools, no code          |
-| Abuse of chat                           | Rate limits, report button, admin review, suspension                                               |
-| Exposed infrastructure                  | Only the proxy listens publicly (80/443); PostgreSQL, Redis, Kafka, RabbitMQ on a private network  |
+| Threat                                    | Mitigation                                                                                                                                                                                                       |
+| ----------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Outsider signs up                         | Campus email domains only; emailed code; Turnstile                                                                                                                                                               |
+| Guessing an emailed code                  | 5 attempts, 10 min expiry, per-email and per-IP limits                                                                                                                                                           |
+| Guessing a password                       | Strength check; Argon2id; limits per email and per IP; authenticator app for admins (S81)                                                                                                                        |
+| Blocking someone else's sign-in           | Known gap, for up to an hour: 5 wrong codes stop registering, and about 100 wrong passwords from 3 IPs stop signing in. S85: a browser that signed in before is not blocked, and reset codes get their own limit |
+| Password reused or leaked elsewhere       | Limits slow a list of leaked passwords; the authenticator app covers admins. A leak check can be added later (ADR 0015)                                                                                          |
+| Account prepared for someone else's email | The account and its password exist only after the emailed code is right                                                                                                                                          |
+| Stolen refresh token                      | Rotation + reuse detection revokes the family                                                                                                                                                                    |
+| Cross-campus data leak by a buggy query   | RLS; the app role is not the owner and cannot bypass it; guard test fails if a table lacks a policy                                                                                                              |
+| Stalking via the app                      | Coarse home cells; co-rider info only after matching; blocks; reports; location only during a trip                                                                                                               |
+| Money manipulation                        | Append-only ledger; deferred zero-sum check; members confirm fares; disputes; idempotency keys                                                                                                                   |
+| Fake class change to disrupt crews        | Instructor reports apply; student reports need a second student or an admin                                                                                                                                      |
+| Prompt injection via a timetable file     | The model only produces JSON; the validator decides; an admin approves; no tools, no code                                                                                                                        |
+| Abuse of chat                             | Rate limits, report button, admin review, suspension                                                                                                                                                             |
+| Exposed infrastructure                    | Only the proxy listens publicly (80/443); PostgreSQL, Redis, Kafka, RabbitMQ on a private network                                                                                                                |
 
 ## 9. Personal data rights
 
 - **Export**: `POST /me/exports` → a job builds a JSON zip (profile, preferences, routine,
   requests, trips, messages sent, ledger lines, notifications) → a 7-day signed link by email.
 - **Delete**: PII columns overwritten (`first_name = 'Deleted'`, email → `deleted+<id>@invalid`),
-  vehicles, contacts, push subscriptions, preferences deleted; sessions revoked; open requests
+  vehicles, contacts, push subscriptions, preferences, password hash deleted; sessions revoked; open requests
   cancelled; ledger rows stay (balanced books) but point to an anonymous user; `UserDeleted`
   event + compaction tombstone.

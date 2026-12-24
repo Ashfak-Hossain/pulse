@@ -1,4 +1,4 @@
-import { Body, Controller, Headers, HttpCode, Ip, Logger, Post, Req, Res } from '@nestjs/common';
+import { Body, Controller, Headers, HttpCode, Ip, Post, Req, Res } from '@nestjs/common';
 import {
   otpRequestBodySchema,
   type OtpRequestAccepted,
@@ -20,8 +20,6 @@ import { SessionService } from './session.service.js';
 @Public()
 @Controller('auth/otp')
 export class OtpController {
-  private readonly logger = new Logger(OtpController.name);
-
   constructor(
     private readonly otp: OtpService,
     private readonly sessions: SessionService,
@@ -35,7 +33,7 @@ export class OtpController {
     @Body(new ZodValidationPipe(otpRequestBodySchema)) body: OtpRequestBody,
     @Ip() ip: string,
   ): Promise<OtpRequestAccepted> {
-    return this.otp.request(body.email, ip);
+    return this.otp.request(body.email, body.purpose, ip);
   }
 
   @Post('verify')
@@ -49,13 +47,7 @@ export class OtpController {
     @Res({ passthrough: true }) res: Response,
   ): Promise<OtpVerifyResult> {
     const signedIn = await this.otp.verify(body.email, body.code, ip, userAgent);
-    // Signing in again on this browser replaces its old session instead of leaving it alive.
-    // The new session is already committed: a failed cleanup must not fail the sign-in
-    await this.sessions.signOut(readAuthCookies(req)).catch((error: unknown) => {
-      this.logger.warn(
-        `Old session not revoked: ${error instanceof Error ? error.name : 'unknown'}`,
-      );
-    });
+    await this.sessions.endReplaced(readAuthCookies(req));
     this.cookies.set(res, signedIn.tokens);
     return signedIn.body;
   }

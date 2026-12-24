@@ -13,7 +13,7 @@ Every table Pulse will have, grouped into 10 domains. Three tables already exist
 | Time               | `timestamptz` for moments. `date` + `time` (local to the campus timezone) for timetable data. Column names end in `_at` (moment), `_on` (date), `_time` (clock time).                                                 |
 | Money              | `bigint`, integer paisa, names end in `_paisa`. Never `numeric` or floats for money.                                                                                                                                  |
 | Places             | `geometry(Point/Polygon/LineString, 4326)`, longitude first. Coarse homes are H3 cells at resolution 8 stored as `text` (15 hex chars), checked with `~ '^[0-9a-f]{15}$'`.                                            |
-| Audit columns      | `created_at timestamptz not null default now()`; mutable tables also get `updated_at` (set by the service, not a trigger, so tests stay simple).                                                                      |
+| Audit columns      | `created_at timestamptz not null default now()`; mutable tables also get `updated_at` (set by the `set_updated_at` trigger, never by the app).                                                                        |
 | Foreign keys       | Always indexed. `on delete restrict` by default; `cascade` only for pure child rows (e.g. `section_meeting`).                                                                                                         |
 | Personal data      | Marked **PII** below. Never logged, never in events unless listed in [05](05-events-and-jobs.md), never in URLs.                                                                                                      |
 | Soft delete        | Only `app_user` (status `deleted` + anonymised fields). Everything else is either append-only or truly deleted by retention jobs.                                                                                     |
@@ -180,10 +180,11 @@ erDiagram
   app_user ||--o{ trusted_contact : has
 ```
 
-Sessions, devices and exports:
+Sign-in, devices and exports:
 
 ```mermaid
 erDiagram
+  app_user ||--o| user_password : has
   app_user ||--o{ auth_session : has
   app_user ||--o{ push_subscription : has
   app_user ||--o{ data_export : requests
@@ -222,19 +223,20 @@ Indexes: unique (email); (campus_id, role).
 
 ### 5.2 `email_otp`
 
-| Column      | Type          | Rules                                           |
-| ----------- | ------------- | ----------------------------------------------- |
-| id          | uuid PK       |                                                 |
-| campus_id   | uuid → campus | resolved from the email domain first            |
-| email       | text          | **PII**, lowercase                              |
-| code_hash   | text          | HMAC-SHA256(code, `OTP_PEPPER`), never the code |
-| attempts    | smallint      | default 0; locked at 5                          |
-| expires_at  | timestamptz   | created + 10 min                                |
-| consumed_at | timestamptz   | nullable                                        |
-| ip_hash     | text          | HMAC of the IP, for abuse review                |
-| created_at  | timestamptz   |                                                 |
+| Column      | Type          | Rules                                                                       |
+| ----------- | ------------- | --------------------------------------------------------------------------- |
+| id          | uuid PK       |                                                                             |
+| campus_id   | uuid → campus | resolved from the email domain first                                        |
+| email       | text          | **PII**, lowercase                                                          |
+| purpose     | text          | `sign_in \| register`, default `sign_in`; a code works only for its purpose |
+| code_hash   | text          | HMAC-SHA256(code, `OTP_PEPPER`), never the code                             |
+| attempts    | smallint      | default 0; locked at 5                                                      |
+| expires_at  | timestamptz   | created + 10 min                                                            |
+| consumed_at | timestamptz   | nullable                                                                    |
+| ip_hash     | text          | HMAC of the IP, for abuse review                                            |
+| created_at  | timestamptz   |                                                                             |
 
-Index: (email, created_at desc). Retention: deleted after 24 h by `retention.purge`.
+Index: (campus_id, email, created_at desc). Retention: deleted after 24 h by `retention.purge`.
 
 ### 5.3 `auth_session`
 
@@ -371,6 +373,18 @@ Unique (user_id, weekday, direction). `real` is fine here: it is a statistic, no
 | requested_at | timestamptz        |                                        |
 | ready_at     | timestamptz        |                                        |
 | expires_at   | timestamptz        | ready + 7 days                         |
+
+### 5.12 `user_password` (PK = user_id)
+
+A table of its own, so a query that reads a user never returns the hash (ADR 0015). No row means
+the account has no password yet.
+
+| Column        | Type               | Rules                                                                                                       |
+| ------------- | ------------------ | ----------------------------------------------------------------------------------------------------------- |
+| user_id       | uuid PK → app_user | the row goes if the user row is really deleted; a deleted account keeps its row, so S73 must erase the hash |
+| campus_id     | uuid → campus      | same campus as the user (composite foreign key)                                                             |
+| password_hash | text               | Argon2id text with its settings and salt; check on that shape. The app may replace it, never delete it      |
+| updated_at    | timestamptz        | set by a trigger                                                                                            |
 
 ---
 
@@ -1361,19 +1375,19 @@ Not campus-scoped (infrastructure); exempt from RLS, worker only.
 
 ## 14. Table count and owners
 
-| Domain                      | Tables                                                                                                                                               | Count  |
-| --------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------- | ------ |
-| Campus and geography        | campus, campus_gate, term, zone, meeting_point, cell_distance                                                                                        | 6      |
-| Identity and people         | app_user, email_otp, auth_session, preference, vehicle, trusted_contact, push_subscription, reliability, fairness_balance, travel_habit, data_export | 11     |
-| Catalog, routine, calendar  | course, catalog_import, section, section_meeting, enrollment, schedule_block, calendar_event, class_change_report, class_change_confirmation         | 9      |
-| Requests                    | trip_request, recurring_plan, autopilot_suggestion, request_text_sample, route_waitlist                                                              | 5      |
-| Matching, crews, trips      | match_batch, crew, crew_member, trip, trip_participant, trip_transition, message                                                                     | 7      |
-| Safety                      | sos_event, safety_check, rating, report, block, moderation_action, sim_sms                                                                           | 7      |
-| Money                       | fare_claim, fare_claim_vote, ledger_account, journal_entry, posting, dispute, settlement_run, settlement                                             | 8      |
-| Shuttles                    | operator, shuttle_vehicle, shuttle_route, shuttle_stop, shuttle_run, seat_booking, operator_payout, demand_snapshot                                  | 8      |
-| Notifications               | notification, notification_attempt, calendar_feed_token                                                                                              | 3      |
-| Platform and infrastructure | file_object, onboarding_spec, ml_model, feature_flag, audit_log, analytics_daily, outbox_event, processed_event, idempotency_key, scheduled_run      | 10     |
-| **Total**                   |                                                                                                                                                      | **74** |
+| Domain                      | Tables                                                                                                                                                              | Count  |
+| --------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------ |
+| Campus and geography        | campus, campus_gate, term, zone, meeting_point, cell_distance                                                                                                       | 6      |
+| Identity and people         | app_user, email_otp, user_password, auth_session, preference, vehicle, trusted_contact, push_subscription, reliability, fairness_balance, travel_habit, data_export | 12     |
+| Catalog, routine, calendar  | course, catalog_import, section, section_meeting, enrollment, schedule_block, calendar_event, class_change_report, class_change_confirmation                        | 9      |
+| Requests                    | trip_request, recurring_plan, autopilot_suggestion, request_text_sample, route_waitlist                                                                             | 5      |
+| Matching, crews, trips      | match_batch, crew, crew_member, trip, trip_participant, trip_transition, message                                                                                    | 7      |
+| Safety                      | sos_event, safety_check, rating, report, block, moderation_action, sim_sms                                                                                          | 7      |
+| Money                       | fare_claim, fare_claim_vote, ledger_account, journal_entry, posting, dispute, settlement_run, settlement                                                            | 8      |
+| Shuttles                    | operator, shuttle_vehicle, shuttle_route, shuttle_stop, shuttle_run, seat_booking, operator_payout, demand_snapshot                                                 | 8      |
+| Notifications               | notification, notification_attempt, calendar_feed_token                                                                                                             | 3      |
+| Platform and infrastructure | file_object, onboarding_spec, ml_model, feature_flag, audit_log, analytics_daily, outbox_event, processed_event, idempotency_key, scheduled_run                     | 10     |
+| **Total**                   |                                                                                                                                                                     | **75** |
 
 Views: `v_account_balance`, `v_forecast_training` (anonymised: weekday, class gaps, offsets, no
 user ids), `v_week_schedule` (a user's meetings with calendar overrides applied).
@@ -1382,17 +1396,18 @@ user ids), `v_week_schedule` (a user's meetings with calendar overrides applied)
 
 Redis holds only short-lived or rebuildable data. Losing Redis loses no truth.
 
-| Key                               | Type        | TTL          | Purpose                                            |
-| --------------------------------- | ----------- | ------------ | -------------------------------------------------- |
-| `rl:{route}:{ipHash or userId}`   | counter     | window       | Rate limits (`@nestjs/throttler` Redis store)      |
-| `otp:send:{emailHash}`            | counter     | 1 h          | Max 5 codes per email per hour                     |
-| `loc:{tripId}:{userId}`           | hash        | 120 s        | Latest location (lat, lng, accuracy, ts)           |
-| `loc:trail:{tripId}:{userId}`     | list (≤ 60) | trip end + 0 | Recent points for the monitor; deleted at trip end |
-| `flags:{campusId}`                | hash        | 30 s         | Feature flag cache                                 |
-| `matcher:dirty`                   | set         | none         | Campuses with new requests since the last batch    |
-| `outlook:{campusId}:{dir}:{cell}` | string      | 60 s         | Cached wait-or-go outlook                          |
-| `socket.io#…`                     | adapter     | n/a          | Socket.IO Redis adapter channels                   |
-| `notify:budget:{userId}:{date}`   | counter     | 36 h         | Normal/low notifications sent today                |
+| Key                                            | Type        | TTL           | Purpose                                                                   |
+| ---------------------------------------------- | ----------- | ------------- | ------------------------------------------------------------------------- |
+| `rl:{route}:{ipHash or userId}`                | counter     | window        | Rate limits (`@nestjs/throttler` Redis store)                             |
+| `rl:otp-request-email:{hash}`                  | counter     | 1 h           | Max 5 codes per email per hour                                            |
+| `rl:sign-in-*:{hash}`, `rl:register-ip:{hash}` | counter     | 15 min or 1 h | Password tries per email and per IP ([08](08-security-and-privacy.md) §1) |
+| `loc:{tripId}:{userId}`                        | hash        | 120 s         | Latest location (lat, lng, accuracy, ts)                                  |
+| `loc:trail:{tripId}:{userId}`                  | list (≤ 60) | trip end + 0  | Recent points for the monitor; deleted at trip end                        |
+| `flags:{campusId}`                             | hash        | 30 s          | Feature flag cache                                                        |
+| `matcher:dirty`                                | set         | none          | Campuses with new requests since the last batch                           |
+| `outlook:{campusId}:{dir}:{cell}`              | string      | 60 s          | Cached wait-or-go outlook                                                 |
+| `socket.io#…`                                  | adapter     | n/a           | Socket.IO Redis adapter channels                                          |
+| `notify:budget:{userId}:{date}`                | counter     | 36 h          | Normal/low notifications sent today                                       |
 
 ## 16. Retention summary
 

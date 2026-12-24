@@ -17,7 +17,10 @@ catalog:
 # esbuild ships its binary as a platform package; ssh2/cpu-features are optional native speedups
 # (Testcontainers talks to the local Docker socket, not SSH); protobufjs only prints a notice.
 # sharp and unrs-resolver (Next.js and its ESLint rules) ship their binaries as packages too.
+# argon2 carries prebuilt binaries for macOS (Apple silicon), Linux and Windows; its script only
+# compiles one if none fits.
 allowBuilds:
+  argon2: false
   cpu-features: false
   esbuild: false
   protobufjs: false

@@ -49,7 +49,7 @@ flowchart TB
 3. **PostgreSQL is the truth**. Every change that others care about writes an `outbox_event` row
    in the same transaction; a relay publishes it to **Kafka**. Consumers are idempotent.
 4. **RabbitMQ runs jobs** (send a push, parse a file, settle a week, retrain a model) with retry tiers.
-5. **74 tables** across 10 domains, all campus-scoped tables protected by row-level security.
+5. **75 tables** across 10 domains, all campus-scoped tables protected by row-level security.
 6. **About 185 endpoints** with Zod contracts shared by the API and the web app.
 7. **Pure algorithm packages** (`matching`, `money`, `geo`) with property tests and brute-force oracles.
 8. **No AI for now** (ADR 0013): a map request form and the habit-blend estimate.

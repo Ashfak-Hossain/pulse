@@ -4,7 +4,9 @@ Step-by-step pictures of the main journeys, then the lifecycle of every entity t
 
 ## Part A · Flows
 
-### A1. Sign in with a campus email code
+### A1. Create an account, then sign in
+
+**Create an account**: the code proves the address, and the account exists only after it is right.
 
 ```mermaid
 sequenceDiagram
@@ -14,25 +16,48 @@ sequenceDiagram
   participant A as API
   participant DB as PostgreSQL
   participant M as Mail server
-  U->>W: enters campus email
+  U->>W: email, name, password
   W->>A: POST /auth/otp/request
-  A->>A: rate limit + bot check
+  Note over A: rate limits<br/>(bot check: S54)
   A->>DB: campus by email domain
   A->>DB: save hashed code (10 min)
   A->>M: the 6-digit code (SMTP)
   A-->>W: 202 (same for any email)
   M-->>U: email with the code
   U->>W: types the code
-  W->>A: POST /auth/otp/verify
-  A->>DB: check hash, attempts, expiry
-  opt first sign-in
-    A->>DB: app_user + UserRegistered
-  end
-  A->>DB: new session (refresh token)
-  A-->>W: 200 + session cookies
+  W->>A: POST /auth/register
+  Note over A: refuse a weak<br/>password (400)
+  A->>DB: check the code
+  A->>DB: user, password, session
+  A-->>W: 201 + session cookies
 ```
 
-The API sends this email itself instead of queueing a `notify.email` job. Jobs carry ids only and
+**Sign in**: email and password, no email to wait for.
+
+```mermaid
+sequenceDiagram
+  autonumber
+  actor U as User
+  participant W as Web
+  participant A as API
+  participant DB as PostgreSQL
+  U->>W: email and password
+  W->>A: POST /auth/sign-in
+  Note over A: count the try<br/>(email, IP)
+  A->>DB: password hash of this email
+  Note over A: check the password<br/>(dummy hash if none)
+  alt right password
+    A->>DB: new session
+    A-->>W: 200 + session cookies
+  else wrong or blocked
+    A-->>W: 400, one message for all
+  end
+```
+
+Until S85 the web pages still sign in with an emailed code (`POST /auth/otp/verify`). S85 also adds
+"Forgot password": a code to the email, then a new password, which signs out every device.
+
+The API sends the code email itself instead of queueing a `notify.email` job. Jobs carry ids only and
 the database keeps only a hash of the code, so a worker could send it only if the plain code waited
 in RabbitMQ. The 10-minute retry would also land after the code expired. If the send fails, the API
 answers 503 and the user asks again; that try does not count toward the hourly limit per address.

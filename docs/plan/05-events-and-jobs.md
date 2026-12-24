@@ -54,12 +54,12 @@ Every payload below also contains `campusId` unless marked _global_. Types are T
 
 ### 3.2 `profiles` (compacted)
 
-| Event            | Payload                                                                                              | Producer | Consumers                            |
-| ---------------- | ---------------------------------------------------------------------------------------------------- | -------- | ------------------------------------ |
-| `UserRegistered` | `{campusId, userId, role}`                                                                           | auth     | notifier (welcome), analytics        |
-| `ProfileChanged` | `{campusId, userId, role, status, zoneId, homeCell, genderPref, modes, autopilotOn}` (full snapshot) | users    | projector (matcher cache), analytics |
-| `RoutineChanged` | `{campusId, userId, termId, sectionCount}`                                                           | routine  | projector (Autopilot), analytics     |
-| `UserDeleted`    | `{campusId, userId}` followed by a tombstone (null value) for the key                                | users    | every consumer drops cached data     |
+| Event            | Payload                                                                                              | Producer            | Consumers                            |
+| ---------------- | ---------------------------------------------------------------------------------------------------- | ------------------- | ------------------------------------ |
+| `UserRegistered` | `{campusId, userId, role}`                                                                           | auth (planned, S51) | notifier (welcome), analytics        |
+| `ProfileChanged` | `{campusId, userId, role, status, zoneId, homeCell, genderPref, modes, autopilotOn}` (full snapshot) | users               | projector (matcher cache), analytics |
+| `RoutineChanged` | `{campusId, userId, termId, sectionCount}`                                                           | routine             | projector (Autopilot), analytics     |
+| `UserDeleted`    | `{campusId, userId}` followed by a tombstone (null value) for the key                                | users               | every consumer drops cached data     |
 
 ### 3.3 `calendar`
 
@@ -208,7 +208,7 @@ flowchart TB
   its delay, so a new delay is a new queue. Changing a cap or a limit is the same: declare a new
   queue name, stop the old workers, move or drain the old queue, then delete it (ADR 0008).
 - Handlers **ack only after success**. Prefetch per queue (below).
-- `notify.email` templates carry ids only: `campus-created` (`campusId`). Sign-in codes are not
+- `notify.email` templates carry ids only: `campus-created` (`campusId`). Emailed codes are not
   jobs: the API emails them itself ([07](07-flows-and-states.md), A1).
 - The email worker claims each `dedupeKey` in `email_delivery` before it sends (claim → send →
   mark, ADR 0011), so two copies of a job never both send. A refused SMTP login retries; any other
