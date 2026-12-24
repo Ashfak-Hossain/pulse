@@ -1,6 +1,8 @@
 import type { Metadata } from 'next';
 import { AuthPage } from '@/features/auth/auth-page';
 import { SignIn } from '@/features/auth/sign-in';
+import { SkipIfSignedIn } from '@/features/auth/skip-if-signed-in';
+import { StartAgainWhenLeft } from '@/features/auth/start-again';
 
 export const metadata: Metadata = { title: 'Sign in' };
 
@@ -16,7 +18,10 @@ export default function SignInPage() {
         { initials: 'SR', tone: 'blue' },
       ]}
     >
-      <SignIn />
+      <SkipIfSignedIn />
+      <StartAgainWhenLeft>
+        <SignIn />
+      </StartAgainWhenLeft>
     </AuthPage>
   );
 }

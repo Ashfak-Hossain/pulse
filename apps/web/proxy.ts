@@ -3,9 +3,9 @@ import { API_URL } from './lib/api-url';
 import { nextPath } from './lib/next-path';
 
 // Every other page needs a sign-in, so a new one is guarded before anyone thinks of it
-const PUBLIC_PAGES = new Set(['/', '/sign-in', '/register', '/continue']);
+const PUBLIC_PAGES = new Set(['/', '/sign-in', '/register', '/forgot-password', '/continue']);
 
-// Pointless for someone who is signed in
+// Pointless for someone who is signed in. Not /forgot-password: it is also how to change a password
 const SIGN_IN_PAGES = new Set(['/sign-in', '/register']);
 
 /**
