@@ -26,8 +26,8 @@ export const userRoleSchema = z.enum([
 ]);
 export const userStatusSchema = z.enum(['pending_profile', 'active', 'suspended', 'deleted']);
 
-/** What an emailed code may be used for. A code for one never works for the other. */
-export const codePurposeSchema = z.enum(['sign_in', 'register']);
+/** What an emailed code may be used for. A code for one never works for another. */
+export const codePurposeSchema = z.enum(['sign_in', 'register', 'reset']);
 export type CodePurpose = z.infer<typeof codePurposeSchema>;
 
 /** Body of POST /auth/otp/request. */
@@ -37,15 +37,30 @@ export const otpRequestBodySchema = z.strictObject({
 });
 export type OtpRequestBody = z.infer<typeof otpRequestBodySchema>;
 
-/** Same answer whether or not the address can sign in, so nobody can probe for accounts. */
-export const otpRequestAcceptedSchema = z.strictObject({ expiresInSec: z.int().positive() });
+/**
+ * Same answer whether or not the address can sign in, so nobody can probe for accounts. Send
+ * requestId back with the code: only the browser that asked can try it, so a stranger's wrong
+ * tries never use up someone else's.
+ */
+export const otpRequestAcceptedSchema = z.strictObject({
+  expiresInSec: z.int().positive(),
+  requestId: z.uuid(),
+});
 export type OtpRequestAccepted = z.infer<typeof otpRequestAcceptedSchema>;
 
-// Stays text: a number would drop leading zeros
-const codeSchema = z.string().regex(/^\d{6}$/);
+// What proves an address: the code from the email, and the request it was sent for
+const emailProof = {
+  email: signInEmailSchema,
+  requestId: z.uuid(),
+  // Stays text: a number would drop leading zeros
+  code: z.string().regex(/^\d{6}$/),
+};
+
+// Never trimmed: its spaces count
+const newPasswordSchema = z.string().min(passwordLimits.min).max(passwordLimits.max);
 
 /** Body of POST /auth/otp/verify. */
-export const otpVerifyBodySchema = z.strictObject({ email: signInEmailSchema, code: codeSchema });
+export const otpVerifyBodySchema = z.strictObject(emailProof);
 export type OtpVerifyBody = z.infer<typeof otpVerifyBodySchema>;
 
 /** The signed-in user as the API returns it: only what sign-in decides, no profile fields. */
@@ -62,15 +77,21 @@ export type AuthUser = z.infer<typeof authUserSchema>;
 export const otpVerifyResultSchema = z.strictObject({ user: authUserSchema, isNew: z.boolean() });
 export type OtpVerifyResult = z.infer<typeof otpVerifyResultSchema>;
 
-/** Body of POST /auth/register. The password is never trimmed: its spaces count. */
+/** Body of POST /auth/register. */
 export const registerBodySchema = z.strictObject({
-  email: signInEmailSchema,
-  code: codeSchema,
-  password: z.string().min(passwordLimits.min).max(passwordLimits.max),
+  ...emailProof,
+  password: newPasswordSchema,
   firstName: personNameSchema,
   lastName: personNameSchema,
 });
 export type RegisterBody = z.infer<typeof registerBodySchema>;
+
+/** Body of POST /auth/password/reset. */
+export const resetPasswordBodySchema = z.strictObject({
+  ...emailProof,
+  password: newPasswordSchema,
+});
+export type ResetPasswordBody = z.infer<typeof resetPasswordBodySchema>;
 
 /** Body of POST /auth/sign-in. No lower limit: a short password is simply a wrong one. */
 export const signInBodySchema = z.strictObject({
@@ -79,7 +100,7 @@ export const signInBodySchema = z.strictObject({
 });
 export type SignInBody = z.infer<typeof signInBodySchema>;
 
-/** Response of POST /auth/register and POST /auth/sign-in. The session itself is in cookies. */
+/** Response of register, sign-in and password reset. The session itself is in cookies. */
 export const signedInResultSchema = z.strictObject({ user: authUserSchema });
 export type SignedInResult = z.infer<typeof signedInResultSchema>;
 

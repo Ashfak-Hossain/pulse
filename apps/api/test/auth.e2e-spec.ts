@@ -53,22 +53,29 @@ describe('Sign-in with an email code over HTTP', () => {
       if (mailFailure) throw await mailFailure();
       sent.push({ email, code });
     },
+    sendNoAccount: () => Promise.reject(new Error('only a password reset sends this')),
   };
 
   const http = () => request(app.getHttpServer());
   const requestCode = (email: string) =>
     http().post('/auth/otp/request').set('Origin', origin).send({ email });
-  const verify = (email: string, code: string) =>
-    http().post('/auth/otp/verify').set('Origin', origin).send({ email, code });
+  type Proof = { email: string; requestId: string; code: string };
+  const verify = (proof: Proof) =>
+    http().post('/auth/otp/verify').set('Origin', origin).send(proof);
+  // As typed by someone who never asked for a code
+  const guess = (email: string): Proof => ({ email, requestId: randomUUID(), code: '123456' });
   // A fresh address per test: rows and Redis counts never leak between cases
   const newEmail = (host = domain) => `student-${randomUUID().slice(0, 8)}@${host}`;
-  const wrong = (code: string) => (code === '000000' ? '000001' : '000000');
+  const wrong = (proof: Proof): Proof => ({
+    ...proof,
+    code: proof.code === '000000' ? '000001' : '000000',
+  });
 
-  async function codeFor(email: string): Promise<string> {
-    await requestCode(email).expect(202);
+  async function codeFor(email: string): Promise<Proof> {
+    const res = await requestCode(email).expect(202);
     const code = sent.filter((mail) => mail.email === email).at(-1)?.code;
     if (!code) throw new Error('no code was sent');
-    return code;
+    return { email, requestId: otpRequestAcceptedSchema.parse(res.body).requestId, code };
   }
 
   // Resets one limit for every subject (keys hold hashes, so a test cannot name one)
@@ -133,14 +140,18 @@ describe('Sign-in with an email code over HTTP', () => {
         const res = await requestCode(email).expect(202);
         bodies.push(otpRequestAcceptedSchema.parse(res.body));
       }
-      expect(bodies).toEqual([{ expiresInSec: 600 }, { expiresInSec: 600 }, { expiresInSec: 600 }]);
+      for (const body of bodies) {
+        // The same kind of id too: version 7 for real rows only would tell them apart
+        expect(body.expiresInSec).toBe(600);
+        expect(body.requestId).toMatch(/^.{14}4/);
+      }
       // Only the address that can sign in got a code
       expect(sent.map((mail) => mail.email)).toEqual([known]);
     });
 
     it('stores hashes only, with a 10-minute expiry from the database clock', async () => {
       const email = newEmail();
-      const code = await codeFor(email);
+      const { code } = await codeFor(email);
       const rows = await owner.select().from(emailOtp).where(eq(emailOtp.email, email));
       expect(rows).toHaveLength(1);
       const [row] = rows;
@@ -200,7 +211,7 @@ describe('Sign-in with an email code over HTTP', () => {
       // Failed sends cost nothing: after more of them than the hourly limit, the next one works
       for (let i = 0; i < 5; i++) await requestCode(email).expect(503);
       mailFailure = undefined;
-      await verify(email, await codeFor(email)).expect(200);
+      await verify(await codeFor(email)).expect(200);
     });
 
     // Without this, 503 or 202 would tell a stranger which student addresses exist
@@ -208,7 +219,7 @@ describe('Sign-in with an email code over HTTP', () => {
       mailFailure = () =>
         Object.assign(new Error('no such user'), { command: 'RCPT TO', responseCode: 550 });
       const res = await requestCode(newEmail()).expect(202);
-      expect(res.body).toEqual({ expiresInSec: 600 });
+      expect(otpRequestAcceptedSchema.parse(res.body).expiresInSec).toBe(600);
     });
 
     it('keeps the limit working when the hour ends during a failed send', async () => {
@@ -235,14 +246,14 @@ describe('Sign-in with an email code over HTTP', () => {
   describe('POST /auth/otp/verify', () => {
     it('creates the user on the first sign-in and finds it on the next', async () => {
       const email = newEmail();
-      const first = await verify(email, await codeFor(email)).expect(200);
+      const first = await verify(await codeFor(email)).expect(200);
       const created = otpVerifyResultSchema.parse(first.body);
       expect(created).toEqual({
         user: { id: created.user.id, campusId, email, role: 'student', status: 'pending_profile' },
         isNew: true,
       });
 
-      const second = await verify(email, await codeFor(email)).expect(200);
+      const second = await verify(await codeFor(email)).expect(200);
       expect(otpVerifyResultSchema.parse(second.body)).toEqual({
         user: created.user,
         isNew: false,
@@ -253,15 +264,15 @@ describe('Sign-in with an email code over HTTP', () => {
 
     it('accepts the email in any letter case', async () => {
       const email = newEmail();
-      const code = await codeFor(email);
-      await verify(email.toUpperCase(), code).expect(200);
+      const proof = await codeFor(email);
+      await verify({ ...proof, email: email.toUpperCase() }).expect(200);
     });
 
     it('accepts a code only once', async () => {
       const email = newEmail();
-      const code = await codeFor(email);
-      await verify(email, code).expect(200);
-      const res = await verify(email, code).expect(400);
+      const proof = await codeFor(email);
+      await verify(proof).expect(200);
+      const res = await verify(proof).expect(400);
       expect(res.body).toEqual(genericFailure);
     });
 
@@ -270,56 +281,52 @@ describe('Sign-in with an email code over HTTP', () => {
       const email = newEmail();
       const older = await codeFor(email);
       const newer = await codeFor(email);
-      await verify(email, older).expect(200);
-      await verify(email, newer).expect(400);
+      await verify(older).expect(200);
+      await verify(newer).expect(400);
       const rows = await owner.select().from(emailOtp).where(eq(emailOtp.email, email));
       expect(rows.every((row) => row.consumedAt !== null)).toBe(true);
     });
 
     it('stops accepting a code after five wrong tries', async () => {
       const email = newEmail();
-      const code = await codeFor(email);
-      for (let i = 0; i < 5; i++) await verify(email, wrong(code)).expect(400);
-      // Without the per-email count, so only the code's own attempts decide
-      await clearCounts('otp-verify-email');
-      const res = await verify(email, code).expect(400);
+      const proof = await codeFor(email);
+      for (let i = 0; i < 5; i++) await verify(wrong(proof)).expect(400);
+      const res = await verify(proof).expect(400);
       expect(res.body).toEqual(genericFailure);
       const [row] = await owner.select().from(emailOtp).where(eq(emailOtp.email, email));
       expect(row?.attempts).toBe(5);
     });
 
-    // Rotating IPs or asking for new codes must not buy more guesses
-    it('blocks an email after five verifies, even with a fresh code', async () => {
-      const email = newEmail();
-      const code = await codeFor(email);
-      for (let i = 0; i < 5; i++) await verify(email, wrong(code)).expect(400);
-      await verify(email, await codeFor(email)).expect(429);
+    // Knowing an address must not be enough to block its owner
+    it('does not count wrong tries by someone else against my code', async () => {
+      const mine = await codeFor(newEmail());
+      const theirs = await codeFor(mine.email);
+      for (let i = 0; i < 6; i++) {
+        await verify(wrong(theirs)).expect(400);
+        await verify(guess(mine.email)).expect(400);
+      }
+      // The code alone is not enough: it belongs to the browser that asked for it
+      await verify({ ...theirs, code: mine.code }).expect(400);
+      await verify(mine).expect(200);
     });
 
-    // Counting before the guess is one atomic step, so a burst cannot slip past the limit
-    it('lets at most five of ten parallel guesses reach the code', async () => {
+    // The tries are counted under a row lock, so a burst cannot slip past the limit
+    it('counts ten parallel guesses as five, and the code is dead', async () => {
       const email = newEmail();
-      const code = await codeFor(email);
-      const results = await Promise.all(
-        Array.from({ length: 10 }, () => verify(email, wrong(code))),
-      );
-      const statuses = results.map((res) => res.status).sort();
-      expect(statuses).toEqual([400, 400, 400, 400, 400, 429, 429, 429, 429, 429]);
+      const proof = await codeFor(email);
+      await Promise.all(Array.from({ length: 10 }, () => verify(wrong(proof)).expect(400)));
+      await verify(proof).expect(400);
       const [row] = await owner.select().from(emailOtp).where(eq(emailOtp.email, email));
       expect(row?.attempts).toBe(5);
     });
 
     it('answers the 121st verify from one IP in an hour with 429', async () => {
-      for (let i = 0; i < 120; i++) await verify(newEmail(unknownDomain), '123456').expect(400);
-      await verify(newEmail(unknownDomain), '123456').expect(429);
+      for (let i = 0; i < 120; i++) await verify(guess(newEmail(unknownDomain))).expect(400);
+      await verify(guess(newEmail(unknownDomain))).expect(429);
     });
 
     it('gives the same 400 for every kind of failure', async () => {
-      const noCode = newEmail();
-      const wrongCode = newEmail();
-      const expired = newEmail();
-      const wrongCodeValue = wrong(await codeFor(wrongCode));
-      const expiredCode = await codeFor(expired);
+      const expired = await codeFor(newEmail());
       // Moved into the past by the owner; the app role cannot change these columns
       await owner
         .update(emailOtp)
@@ -327,25 +334,25 @@ describe('Sign-in with an email code over HTTP', () => {
           createdAt: sql`now() - interval '20 minutes'`,
           expiresAt: sql`now() - interval '10 minutes'`,
         })
-        .where(eq(emailOtp.email, expired));
+        .where(eq(emailOtp.email, expired.email));
 
       const failures = [
-        [newEmail(unknownDomain), '123456'],
-        [newEmail(ambiguousDomain), '123456'],
-        [noCode, '123456'],
-        [wrongCode, wrongCodeValue],
-        [expired, expiredCode],
-      ] as const;
-      for (const [email, code] of failures) {
-        const res = await verify(email, code).expect(400);
+        guess(newEmail(unknownDomain)),
+        guess(newEmail(ambiguousDomain)),
+        guess(newEmail()),
+        wrong(await codeFor(newEmail())),
+        expired,
+      ];
+      for (const proof of failures) {
+        const res = await verify(proof).expect(400);
         expect(res.body).toEqual(genericFailure);
       }
     });
 
     it('lets exactly one of two racing verifies with the right code through', async () => {
       const email = newEmail();
-      const code = await codeFor(email);
-      const results = await Promise.all([verify(email, code), verify(email, code)]);
+      const proof = await codeFor(email);
+      const results = await Promise.all([verify(proof), verify(proof)]);
       expect(results.map((res) => res.status).sort()).toEqual([200, 400]);
       const users = await owner.select().from(appUser).where(eq(appUser.email, email));
       expect(users).toHaveLength(1);
@@ -364,15 +371,16 @@ describe('Sign-in with an email code over HTTP', () => {
         tx.insert(appUser).values({ campusId: other.id, email }),
       );
 
-      const res = await verify(email, await codeFor(email)).expect(400);
+      const res = await verify(await codeFor(email)).expect(400);
       expect(res.body).toEqual(genericFailure);
       const users = await owner.select().from(appUser).where(eq(appUser.email, email));
       expect(users.map((user) => user.campusId)).toEqual([other.id]);
     });
 
     it.each([
-      ['an unknown field', { email: 'student@aiub.edu', code: '123456', remember: true }],
-      ['a five-digit code', { email: 'student@aiub.edu', code: '12345' }],
+      ['an unknown field', { ...guess('student@aiub.edu'), remember: true }],
+      ['a five-digit code', { ...guess('student@aiub.edu'), code: '12345' }],
+      ['no request id', { email: 'student@aiub.edu', code: '123456' }],
     ])('rejects %s with 400', async (_, body) => {
       await http().post('/auth/otp/verify').set('Origin', origin).send(body).expect(400);
     });

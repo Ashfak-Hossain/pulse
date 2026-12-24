@@ -1,15 +1,23 @@
 import { BadRequestException, ConflictException, Inject, Injectable } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
-import type { AuthUser, RegisterBody, SignInBody } from '@pulse/contracts';
+import type { AuthUser, RegisterBody, ResetPasswordBody, SignInBody } from '@pulse/contracts';
 import { and, appUser, eq, inArray, userPassword, withCampus, type Database } from '@pulse/db';
 import { CampusService } from '../campus/campus.service.js';
 import type { Env } from '../config/env.js';
 import { DATABASE } from '../db/db.module.js';
+import { type Caller, knownBrowser } from './caller.js';
 import { deriveOtpKeys, hashIp, hashSubject, type OtpKeys } from './otp-code.js';
 import { OtpService, wrongCode } from './otp.service.js';
-import { checkPassword, hashPassword, isWeakPassword, needsNewHash } from './password.js';
+import {
+  checkPassword,
+  hashPassword,
+  isWeakPassword,
+  needsNewHash,
+  type PasswordOwner,
+} from './password.js';
 import { type RateLimit, RateLimiter } from './rate-limiter.js';
 import {
+  endSessionsForPasswordReset,
   SessionService,
   SIGN_IN_STATUSES,
   type SessionTokens,
@@ -25,16 +33,22 @@ const LIMITS = {
   signInPerEmail: { name: 'sign-in-email', max: 100, windowSec: 3600 },
   // One password tried on many accounts. Generous on purpose: a campus on Wi-Fi shares one IP
   signInPerIp: { name: 'sign-in-ip', max: 300, windowSec: 3600 },
-  // Bounds the strength checks one caller can ask for; the code itself has its own limits
-  registerPerIp: { name: 'register-ip', max: 300, windowSec: 3600 },
+  // A known browser (caller.ts) is counted by these two instead, so a stranger's tries cannot keep
+  // the owner out. Per email too: someone could collect many known browsers
+  signInPerBrowser: { name: 'sign-in-browser', max: 10, windowSec: 900 },
+  signInPerKnownEmail: { name: 'sign-in-known-email', max: 100, windowSec: 3600 },
+  // Bounds the strength checks and hashes one caller can ask for; codes have their own limits
+  newPasswordPerIp: { name: 'new-password-ip', max: 300, windowSec: 3600 },
+  newPasswordPerBrowser: { name: 'new-password-browser', max: 30, windowSec: 3600 },
+  newPasswordPerKnownEmail: { name: 'new-password-known-email', max: 100, windowSec: 3600 },
 } as const satisfies Record<string, RateLimit>;
 
 /** The user for the response body, and the new session's tokens (they become cookies). */
 export type SignedIn = { user: AuthUser; tokens: SessionTokens };
 
 /**
- * Creates accounts with a password and signs in with it. Hashing takes about 20 ms, so it always
- * runs outside a transaction: a database connection must not wait for it.
+ * Creates accounts with a password, signs in with it and resets it. Hashing takes about 20 ms, so
+ * it always runs outside a transaction: a database connection must not wait for it.
  */
 @Injectable()
 export class PasswordService {
@@ -48,38 +62,28 @@ export class PasswordService {
     private readonly codes: OtpService,
     private readonly sessions: SessionService,
   ) {
-    // Only to hash IPs and emails, the same way OtpService does
+    // The same keys as OtpService: for the limits, and to check the known-browser cookie
     this.keys = deriveOtpKeys(config.get('OTP_PEPPER', { infer: true }));
   }
 
   /** The account exists only after the right code, so nobody can prepare one for your address. */
-  async register(
-    input: RegisterBody,
-    ip: string,
-    userAgent: string | undefined,
-  ): Promise<SignedIn> {
+  async register(input: RegisterBody, caller: Caller): Promise<SignedIn> {
     const { email, firstName, lastName } = input;
-    const ipHash = hashIp(this.keys, ip);
-    await this.limiter.hit(LIMITS.registerPerIp, ipHash);
+    const ipHash = hashIp(this.keys, caller.ip);
+    await this.countNewPassword(email, caller);
 
     const campus = await this.campuses.forEmail(email);
     // Before the code is tried, so a better password can still use it
-    const owner = { email, firstName, lastName, campusName: campus?.name ?? '' };
-    if (isWeakPassword(input.password, owner)) {
-      throw new BadRequestException({
-        message: 'This password is too easy to guess',
-        code: 'WEAK_PASSWORD',
-      });
-    }
+    refuseWeak(input.password, { email, firstName, lastName, campusName: campus?.name ?? '' });
 
     // Counted before an unknown address is refused, so it spends the same limits
-    await this.codes.countTry(email, ip);
+    await this.codes.countTry(email, caller);
     if (!campus) throw wrongCode();
     const passwordHash = await hashPassword(input.password);
 
     // Answers are thrown after the commit: a wrong try must count, and a used code stay used
     const result = await withCampus(this.db, campus.id, async (tx) => {
-      if (!(await this.codes.useCode(tx, email, input.code, 'register'))) return 'wrong-code';
+      if (!(await this.codes.useCode(tx, input, 'register'))) return 'wrong-code';
 
       // The insert decides: a SELECT first would race with another sign-up for this address
       const [user] = await tx
@@ -90,7 +94,7 @@ export class PasswordService {
       if (!user) return 'account-exists';
 
       await tx.insert(userPassword).values({ userId: user.id, campusId: campus.id, passwordHash });
-      return { user, tokens: await this.sessions.start(tx, user, ipHash, userAgent) };
+      return { user, tokens: await this.sessions.start(tx, user, ipHash, caller.userAgent) };
     });
 
     if (result === 'wrong-code') throw wrongCode();
@@ -104,23 +108,96 @@ export class PasswordService {
     return result;
   }
 
-  /** Every failure is one 400 after the same work, so nothing tells who has an account. */
-  async signIn(input: SignInBody, ip: string, userAgent: string | undefined): Promise<SignedIn> {
+  /** Sets a new password with an emailed code, ends every session and starts one here. */
+  async reset(input: ResetPasswordBody, caller: Caller): Promise<SignedIn> {
     const { email, password } = input;
-    const ipHash = hashIp(this.keys, ip);
-    // IP first: a blocked IP must not keep spending the per-email limit, which would block the owner
-    const hits: [RateLimit, string][] = [
-      [LIMITS.signInPerIp, ipHash],
-      [LIMITS.signInPerEmailAndIp, hashSubject(this.keys, 'email+ip', `${email} ${ipHash}`)],
-      [LIMITS.signInPerEmail, hashSubject(this.keys, 'email', email)],
-    ];
-    for (const [limit, subject] of hits) await this.limiter.hit(limit, subject);
+    await this.countNewPassword(email, caller);
+
+    const campus = await this.campuses.forEmail(email);
+    const campusName = campus?.name ?? '';
+    // Without the names for now: they are checked after the code, below
+    refuseWeak(password, { email, firstName: '', lastName: '', campusName });
+
+    await this.codes.countTry(email, caller);
+    if (!campus) throw wrongCode();
+    const passwordHash = await hashPassword(password);
+
+    const result = await withCampus(this.db, campus.id, async (tx) => {
+      if (!(await this.codes.useCode(tx, input, 'reset'))) return undefined;
+      const [account] = await tx
+        .select({ user: userColumns, firstName: appUser.firstName, lastName: appUser.lastName })
+        .from(appUser)
+        .where(and(eq(appUser.email, email), inArray(appUser.status, [...SIGN_IN_STATUSES])))
+        // An admin's role change locks the account and then its sessions. Same order here, or the
+        // two could deadlock
+        .for('share', { of: appUser });
+      if (!account) return undefined;
+
+      // Again with the names, only now: before the right code, the answer would tell a stranger
+      // about them. Thrown here, so the rollback keeps the code usable
+      const { user, firstName, lastName } = account;
+      refuseWeak(password, {
+        email,
+        firstName: firstName ?? '',
+        lastName: lastName ?? '',
+        campusName,
+      });
+
+      // The hash before the sessions, see endSessionsForPasswordReset. An insert when there is no
+      // password yet: an appointed admin, or an account made with a code
+      await tx
+        .insert(userPassword)
+        .values({ userId: user.id, campusId: campus.id, passwordHash })
+        .onConflictDoUpdate({ target: userPassword.userId, set: { passwordHash } });
+      await endSessionsForPasswordReset(tx, user.id);
+      const ipHash = hashIp(this.keys, caller.ip);
+      return { user, tokens: await this.sessions.start(tx, user, ipHash, caller.userAgent) };
+    });
+    if (!result) throw wrongCode();
+    return result;
+  }
+
+  private async countNewPassword(email: string, caller: Caller): Promise<void> {
+    const browser = knownBrowser(this.keys, email, caller);
+    await this.limiter.hitAll(
+      [[LIMITS.newPasswordPerIp, hashIp(this.keys, caller.ip)]],
+      browser
+        ? {
+            own: [LIMITS.newPasswordPerBrowser, browser],
+            shared: [LIMITS.newPasswordPerKnownEmail, hashSubject(this.keys, 'email', email)],
+          }
+        : undefined,
+    );
+  }
+
+  /** Every failure is one 400 after the same work, so nothing tells who has an account. */
+  async signIn(input: SignInBody, caller: Caller): Promise<SignedIn> {
+    const { email, password } = input;
+    const ipHash = hashIp(this.keys, caller.ip);
+    const emailHash = hashSubject(this.keys, 'email', email);
+    const browser = knownBrowser(this.keys, email, caller);
+    const spent = await this.limiter.hitAll(
+      [
+        [LIMITS.signInPerIp, ipHash],
+        [LIMITS.signInPerEmailAndIp, hashSubject(this.keys, 'email+ip', `${email} ${ipHash}`)],
+        // Last: a blocked IP must not keep spending it, which would block the owner
+        [LIMITS.signInPerEmail, emailHash],
+      ],
+      browser
+        ? {
+            own: [LIMITS.signInPerBrowser, browser],
+            shared: [LIMITS.signInPerKnownEmail, emailHash],
+          }
+        : undefined,
+    );
 
     const campus = await this.campuses.forEmail(email);
     const stored = campus && (await this.storedPassword(campus.id, email));
     const right = await checkPassword(password, stored?.hash);
     const signedIn =
-      stored && right ? await this.openSession(stored, password, ipHash, userAgent) : undefined;
+      stored && right
+        ? await this.openSession(stored, password, ipHash, caller.userAgent)
+        : undefined;
     if (!signedIn) {
       throw new BadRequestException({
         message: 'Wrong email or password',
@@ -128,7 +205,7 @@ export class PasswordService {
       });
     }
 
-    await Promise.all(hits.map(([limit, subject]) => this.limiter.giveBack(limit, subject)));
+    await Promise.all(spent.map(([limit, subject]) => this.limiter.giveBack(limit, subject)));
     return signedIn;
   }
 
@@ -152,8 +229,8 @@ export class PasswordService {
   }
 
   // Starts a session, and replaces a hash made with older settings. Undefined for a blocked account
-  // or a password that is no longer right. The row is locked: a password change (it comes with
-  // "Forgot password") waits, then finds this session and can end it
+  // or a password that is no longer right. The row is locked: a password reset waits, then
+  // finds this session and ends it
   private async openSession(
     stored: StoredPassword,
     password: string,
@@ -191,6 +268,14 @@ export class PasswordService {
     if (!(await checkPassword(password, result.changedTo))) return undefined;
     return this.openSession({ ...stored, hash: result.changedTo }, password, ipHash, userAgent);
   }
+}
+
+function refuseWeak(password: string, owner: PasswordOwner): void {
+  if (!isWeakPassword(password, owner)) return;
+  throw new BadRequestException({
+    message: 'This password is too easy to guess',
+    code: 'WEAK_PASSWORD',
+  });
 }
 
 type StoredPassword = { userId: string; campusId: string; hash: string };

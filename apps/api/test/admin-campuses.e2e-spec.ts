@@ -22,7 +22,7 @@ import { AppModule } from '../src/app.module.js';
 import { OTP_MAILER } from '../src/auth/otp-mailer.js';
 import { RateLimiter } from '../src/auth/rate-limiter.js';
 import { DATABASE } from '../src/db/db.module.js';
-import { recordingMailer, signIn } from './support/sign-in.js';
+import { noLimits, recordingMailer, signIn } from './support/sign-in.js';
 
 // Every state-changing request must come from the app's own origin (OriginGuard)
 const origin = process.env.APP_ORIGIN ?? '';
@@ -103,7 +103,7 @@ describe('POST /admin/campuses, against a real database', () => {
       .useFactory({ factory: () => createDb(inject('appUrl')) })
       // Rate limits have their own e2e file; here they would only need a Redis container
       .overrideProvider(RateLimiter)
-      .useValue({ hit: () => Promise.resolve() })
+      .useValue(noLimits)
       .overrideProvider(OTP_MAILER)
       .useValue(mailer)
       .compile();

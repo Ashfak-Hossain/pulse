@@ -1,6 +1,6 @@
 import { Controller, Get, type INestApplication, Post } from '@nestjs/common';
 import { Test } from '@nestjs/testing';
-import { authUserSchema, otpVerifyResultSchema } from '@pulse/contracts';
+import { authUserSchema } from '@pulse/contracts';
 import { appUser, authSession, campus, createDb, eq, type Database } from '@pulse/db';
 import { randomUUID } from 'node:crypto';
 import request from 'supertest';
@@ -11,10 +11,16 @@ import { configureApp } from '../src/app.setup.js';
 import { AppModule } from '../src/app.module.js';
 import { CurrentUser, Public, Roles } from '../src/auth/auth.guard.js';
 import { accessKey, signAccessToken } from '../src/auth/auth-tokens.js';
-import { OTP_MAILER, type OtpMailer } from '../src/auth/otp-mailer.js';
+import { OTP_MAILER } from '../src/auth/otp-mailer.js';
 import { RateLimiter } from '../src/auth/rate-limiter.js';
 import type { SignedInUser } from '../src/auth/session.service.js';
 import { DATABASE } from '../src/db/db.module.js';
+import {
+  noLimits,
+  recordingMailer,
+  requestCode,
+  signIn as signInWithCode,
+} from './support/sign-in.js';
 
 const run = randomUUID().slice(0, 8);
 const domain = `session-${run}.test`;
@@ -53,35 +59,21 @@ type SignedIn = {
 describe('Sessions, cookies and guards over HTTP', () => {
   let app: INestApplication<App>;
   let owner: Database;
-  const sent: { email: string; code: string }[] = [];
-  const mailer: OtpMailer = {
-    send: (email, code) => {
-      sent.push({ email, code });
-      return Promise.resolve();
-    },
-  };
+  const mailer = recordingMailer();
 
   const http = () => request(app.getHttpServer());
-  const cookieValue = (setCookie: string[], name: string) =>
-    setCookie.find((line) => line.startsWith(`${name}=`))?.split(';')[0] ?? '';
 
   async function signIn(
     email = `student-${randomUUID().slice(0, 8)}@${domain}`,
   ): Promise<SignedIn> {
-    await http().post('/auth/otp/request').set('Origin', origin).send({ email }).expect(202);
-    const code = sent.filter((mail) => mail.email === email).at(-1)?.code ?? '';
-    const res = await http()
-      .post('/auth/otp/verify')
-      .set('Origin', origin)
-      .set('User-Agent', 'e2e-browser/1.0')
-      .send({ email, code })
-      .expect(200);
-    const setCookie = [res.headers['set-cookie'] ?? []].flat();
+    const device = await signInWithCode(app, mailer, origin, email, {
+      'User-Agent': 'e2e-browser/1.0',
+    });
     return {
-      userId: otpVerifyResultSchema.parse(res.body).user.id,
-      accessCookie: cookieValue(setCookie, 'pulse_at'),
-      refreshCookie: cookieValue(setCookie, 'pulse_rt'),
-      setCookie,
+      userId: device.userId,
+      accessCookie: device.access,
+      refreshCookie: device.refresh,
+      setCookie: device.setCookie,
     };
   }
 
@@ -103,7 +95,7 @@ describe('Sessions, cookies and guards over HTTP', () => {
       .useFactory({ factory: () => createDb(inject('appUrl')) })
       // Rate limits have their own e2e file; here they would only need a Redis container
       .overrideProvider(RateLimiter)
-      .useValue({ hit: () => Promise.resolve() })
+      .useValue(noLimits)
       .overrideProvider(OTP_MAILER)
       .useValue(mailer)
       .compile();
@@ -146,12 +138,10 @@ describe('Sessions, cookies and guards over HTTP', () => {
     const { userId } = await signIn(email);
     await owner.update(appUser).set({ status: 'suspended' }).where(eq(appUser.id, userId));
 
-    await http().post('/auth/otp/request').set('Origin', origin).send({ email }).expect(202);
-    const code = sent.filter((mail) => mail.email === email).at(-1)?.code ?? '';
     const res = await http()
       .post('/auth/otp/verify')
       .set('Origin', origin)
-      .send({ email, code })
+      .send(await requestCode(app, mailer, origin, email))
       .expect(400);
     expect(res.headers['set-cookie']).toBeUndefined();
     // Only the session from before the suspension

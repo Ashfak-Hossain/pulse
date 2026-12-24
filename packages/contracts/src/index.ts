@@ -81,6 +81,7 @@ export {
   otpVerifyResultSchema,
   passwordLimits,
   registerBodySchema,
+  resetPasswordBodySchema,
   signedInResultSchema,
   signInBodySchema,
   signInEmailSchema,
@@ -96,6 +97,7 @@ export {
   type OtpVerifyBody,
   type OtpVerifyResult,
   type RegisterBody,
+  type ResetPasswordBody,
   type SignedInResult,
   type SignInBody,
 } from './auth.js';

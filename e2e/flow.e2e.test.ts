@@ -107,14 +107,16 @@ async function signIn(email: string): Promise<string> {
       headers: { 'content-type': 'application/json', origin: appOrigin },
       body: JSON.stringify(body),
     });
-  expect((await post('/auth/otp/request', { email })).status).toBe(202);
+  const accepted = await post('/auth/otp/request', { email });
+  expect(accepted.status).toBe(202);
+  const { requestId } = (await accepted.json()) as { requestId: string };
   // The API answers after the mail server took the email, so it is already there
   const code = /^\d{6}$/m.exec((await latestTextTo(email)) ?? '')?.[0] ?? '';
   // With a mail server set, neither the code nor the address may reach the log
   expect(code).toMatch(/^\d{6}$/);
   const logged = api.lines.slice(from).map((line) => line.text);
   expect(logged.filter((text) => text.includes(email) || text.includes(code))).toEqual([]);
-  const verified = await post('/auth/otp/verify', { email, code });
+  const verified = await post('/auth/otp/verify', { email, requestId, code });
   expect(verified.status).toBe(200);
   const cookie = verified.headers.getSetCookie().find((c) => c.startsWith('pulse_at='));
   return cookie?.split(';')[0] ?? '';

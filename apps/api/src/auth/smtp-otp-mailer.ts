@@ -25,6 +25,10 @@ const TEXTS = {
     subject: 'Confirm your email for Pulse',
     reason: 'Someone asked to create a Pulse account with this email address.',
   },
+  reset: {
+    subject: 'Reset your Pulse password',
+    reason: 'Someone asked for a new password for your Pulse account.',
+  },
 } as const satisfies Record<CodePurpose, { subject: string; reason: string }>;
 
 /** Emails the code. A failed send rejects, and OtpService turns that into a 503. */
@@ -43,6 +47,21 @@ export class SmtpOtpMailer implements OtpMailer, OnApplicationShutdown {
         code,
         '',
         'If it was not you, ignore this email. Never share the code with anyone.',
+        '',
+      ].join('\n'),
+    });
+  }
+
+  sendNoAccount(email: string): Promise<void> {
+    return this.sender.send({
+      to: email,
+      subject: TEXTS.reset.subject,
+      text: [
+        'Someone asked for a new password for Pulse with this email address,',
+        'but there is no Pulse account for it.',
+        '',
+        'If it was you, create an account, or try the address you signed up with.',
+        'If it was not you, ignore this email.',
         '',
       ].join('\n'),
     });

@@ -5,8 +5,11 @@ import {
   otpVerifyBodySchema,
   otpVerifyResultSchema,
   registerBodySchema,
+  resetPasswordBodySchema,
   signInBodySchema,
 } from '../src/index.js';
+
+const requestId = '7c9e6679-7425-40de-944b-e07fc1f90ae7';
 
 describe('otpRequestBodySchema', () => {
   it('lowercases the email, so one address is always one user', () => {
@@ -19,7 +22,7 @@ describe('otpRequestBodySchema', () => {
 
   it.each([
     {},
-    { email: 'student@aiub.edu', purpose: 'reset' },
+    { email: 'student@aiub.edu', purpose: 'login' },
     { email: 'not-an-email' },
     { email: `${'a'.repeat(250)}@aiub.edu` },
     { email: 'student@aiub.edu', turnstileToken: 'later' },
@@ -30,17 +33,18 @@ describe('otpRequestBodySchema', () => {
 
 describe('otpVerifyBodySchema', () => {
   it('keeps leading zeros in the code', () => {
-    expect(otpVerifyBodySchema.parse({ email: 'student@aiub.edu', code: '004217' }).code).toBe(
-      '004217',
-    );
+    const body = { email: 'student@aiub.edu', requestId, code: '004217' };
+    expect(otpVerifyBodySchema.parse(body).code).toBe('004217');
   });
 
   it.each(['12345', '1234567', '12345a', ' 123456', 123456])('rejects code %o', (code) =>
-    expect(otpVerifyBodySchema.safeParse({ email: 'student@aiub.edu', code }).success).toBe(false),
+    expect(
+      otpVerifyBodySchema.safeParse({ email: 'student@aiub.edu', requestId, code }).success,
+    ).toBe(false),
   );
 
   it('rejects unknown fields', () => {
-    const body = { email: 'student@aiub.edu', code: '123456', remember: true };
+    const body = { email: 'student@aiub.edu', requestId, code: '123456', remember: true };
     expect(otpVerifyBodySchema.safeParse(body).success).toBe(false);
   });
 });
@@ -48,6 +52,7 @@ describe('otpVerifyBodySchema', () => {
 describe('registerBodySchema', () => {
   const body = {
     email: 'Nusrat@AIUB.test',
+    requestId,
     code: '004217',
     password: '  tea boat lamp  ',
     firstName: ' Nusrat ',
@@ -73,6 +78,25 @@ describe('registerBodySchema', () => {
   );
 });
 
+describe('resetPasswordBodySchema', () => {
+  const body = {
+    email: 'Nusrat@AIUB.test',
+    requestId,
+    code: '004217',
+    password: '  tea boat lamp  ',
+  };
+
+  it('keeps the spaces of the password', () => {
+    expect(resetPasswordBodySchema.parse(body)).toEqual({ ...body, email: 'nusrat@aiub.test' });
+  });
+
+  it.each([{ password: 'nine-char' }, { requestId: '1' }, { firstName: 'Nusrat' }])(
+    'rejects %o',
+    (change) =>
+      expect(resetPasswordBodySchema.safeParse({ ...body, ...change }).success).toBe(false),
+  );
+});
+
 describe('signInBodySchema', () => {
   // A short password is just a wrong one: the answer must not explain more than that
   it('takes any password up to the limit', () => {
@@ -87,7 +111,7 @@ describe('signInBodySchema', () => {
 
 describe('responses', () => {
   it.each([0, -600, 600.5])('rejects a request answer with expiresInSec %o', (expiresInSec) =>
-    expect(otpRequestAcceptedSchema.safeParse({ expiresInSec }).success).toBe(false),
+    expect(otpRequestAcceptedSchema.safeParse({ expiresInSec, requestId }).success).toBe(false),
   );
 
   it('describes the verify answer and rejects a leaked field', () => {

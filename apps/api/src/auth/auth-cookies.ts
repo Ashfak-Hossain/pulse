@@ -3,6 +3,8 @@ import { ConfigService } from '@nestjs/config';
 import type { CookieOptions, Request, Response } from 'express';
 import type { Env } from '../config/env.js';
 import { ACCESS_TOKEN_TTL_SEC } from './auth-tokens.js';
+import { BROWSER_COOKIE, BROWSER_MARK_TTL_MS, makeBrowserMark } from './caller.js';
+import { deriveOtpKeys, type OtpKeys } from './otp-code.js';
 import type { SessionTokens } from './session.service.js';
 
 export const ACCESS_COOKIE = 'pulse_at';
@@ -19,11 +21,15 @@ export function readAuthCookies(req: Request): Partial<SessionTokens> {
   };
 }
 
-/** Sets and clears the two sign-in cookies. Page scripts can never read them (httpOnly). */
+/**
+ * Sets and clears the sign-in cookies, and remembers a browser. Page scripts can never read them
+ * (httpOnly).
+ */
 @Injectable()
 export class AuthCookies {
   private readonly access: CookieOptions;
   private readonly refresh: CookieOptions;
+  private readonly keys: OtpKeys;
 
   constructor(config: ConfigService<Env, true>) {
     const secure = config.get('NODE_ENV', { infer: true }) !== 'development';
@@ -33,6 +39,7 @@ export class AuthCookies {
 
     this.access = { httpOnly: true, secure, sameSite: 'lax', path: '/' };
     this.refresh = { httpOnly: true, secure, sameSite: 'strict', path: refreshPath };
+    this.keys = deriveOtpKeys(config.get('OTP_PEPPER', { infer: true }));
   }
 
   set(res: Response, tokens: SessionTokens): void {
@@ -45,6 +52,18 @@ export class AuthCookies {
     res.cookie(REFRESH_COOKIE, tokens.refreshToken, {
       ...this.refresh,
       maxAge: Math.max(0, tokens.expiresAt.getTime() - Date.now()),
+    });
+  }
+
+  /**
+   * After register, sign-in or reset, but not after a code sign-in, which is going away (ADR 0015).
+   * Signing out keeps it: that is when it is needed.
+   */
+  rememberBrowser(res: Response, email: string): void {
+    // The refresh cookie's rules fit: only the /auth calls read it
+    res.cookie(BROWSER_COOKIE, makeBrowserMark(this.keys, email), {
+      ...this.refresh,
+      maxAge: BROWSER_MARK_TTL_MS,
     });
   }
 
