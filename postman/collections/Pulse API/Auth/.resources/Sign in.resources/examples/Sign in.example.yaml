@@ -1,6 +1,6 @@
 $kind: http-example
 request:
-  url: "{{baseUrl}}/auth/otp/verify"
+  url: "{{baseUrl}}/auth/sign-in"
   method: POST
   headers:
     Accept: application/json
@@ -9,7 +9,7 @@ request:
   body:
     type: json
     content: |-
-      {"email": "postman-mi0k2x7a@student.aiub.edu", "requestId": "7f3c1a52-9d84-4e6b-b0a7-2c5d8e9f1a3b", "code": "048213"}
+      {"email": "postman-mi0k2x7a@student.aiub.edu", "password": "<your password>"}
 response:
   statusCode: 200
   statusText: OK
@@ -25,7 +25,6 @@ response:
           "email": "postman-mi0k2x7a@student.aiub.edu",
           "role": "student",
           "status": "pending_profile"
-        },
-        "isNew": true
+        }
       }
 order: 1000

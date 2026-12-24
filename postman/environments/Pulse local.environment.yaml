@@ -8,11 +8,11 @@ values:
     value: 'http://127.0.0.1:8025'
   - key: signInEmail
     value: ''
-  - key: otpEmail
+  - key: signInPassword
     value: ''
-  - key: otpCode
+  - key: sessionEmail
     value: ''
-  - key: otpRequestId
+  - key: sessionPassword
     value: ''
   - key: registerEmail
     value: ''

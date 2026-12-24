@@ -5,21 +5,21 @@ Starts with the web shell (S40). Owners: **M2** (identity, money, admin, operato
 
 ## 1. Stack
 
-| Concern       | Choice                                                                                          | Why                                                       |
-| ------------- | ----------------------------------------------------------------------------------------------- | --------------------------------------------------------- |
-| Framework     | Next.js App Router (created with `create-next-app`, then trimmed)                               | Routing, server components for static parts, PWA friendly |
-| Styling       | Tailwind CSS + shadcn/ui (components copied into `packages/ui`)                                 | Accessible primitives (Radix), full control               |
-| Server state  | TanStack Query                                                                                  | Caching, retries, optimistic updates                      |
-| Browser state | Zustand, only for state that lives in the browser (S85 on); server data stays in TanStack Query | Small; keeps the two kinds of state apart                 |
-| Forms         | react-hook-form + `@hookform/resolvers/zod` with `@pulse/contracts`                             | One schema for client and server validation               |
-| API client    | Small typed `fetch` wrapper in `apps/web/lib/api.ts`, typed with `@pulse/contracts`             | Same types as the API                                     |
-| Realtime      | `socket.io-client`, one connection per tab, `useTripRoom(tripId)` hook                          |                                                           |
-| Maps          | MapLibre GL + OpenFreeMap vector tiles (free, no key)                                           | No paid map APIs                                          |
-| PWA           | Serwist (service worker), web manifest, Web Push                                                | Installable; push on iPhone after "Add to Home Screen"    |
-| Grade report  | `pdfjs-dist` in a Web Worker                                                                    | The file never leaves the device (rule 9)                 |
-| Dates         | `date-fns` + `date-fns-tz` (campus timezone)                                                    |                                                           |
-| QR            | `qrcode` (boarding pass), `@zxing/browser` (operator scan)                                      |                                                           |
-| Tests         | Vitest for risky logic in `lib/`; each screen checked in a browser                              |                                                           |
+| Concern       | Choice                                                                                               | Why                                                       |
+| ------------- | ---------------------------------------------------------------------------------------------------- | --------------------------------------------------------- |
+| Framework     | Next.js App Router (created with `create-next-app`, then trimmed)                                    | Routing, server components for static parts, PWA friendly |
+| Styling       | Tailwind CSS + shadcn/ui (components copied into `packages/ui`)                                      | Accessible primitives (Radix), full control               |
+| Server state  | TanStack Query                                                                                       | Caching, retries, optimistic updates                      |
+| Browser state | Zustand, only for state that lives in the browser (typed email); server data stays in TanStack Query | Small; keeps the two kinds of state apart                 |
+| Forms         | react-hook-form + `@hookform/resolvers/zod` with `@pulse/contracts`                                  | One schema for client and server validation               |
+| API client    | Small typed `fetch` wrapper in `apps/web/lib/api.ts`, typed with `@pulse/contracts`                  | Same types as the API                                     |
+| Realtime      | `socket.io-client`, one connection per tab, `useTripRoom(tripId)` hook                               |                                                           |
+| Maps          | MapLibre GL + OpenFreeMap vector tiles (free, no key)                                                | No paid map APIs                                          |
+| PWA           | Serwist (service worker), web manifest, Web Push                                                     | Installable; push on iPhone after "Add to Home Screen"    |
+| Grade report  | `pdfjs-dist` in a Web Worker                                                                         | The file never leaves the device (rule 9)                 |
+| Dates         | `date-fns` + `date-fns-tz` (campus timezone)                                                         |                                                           |
+| QR            | `qrcode` (boarding pass), `@zxing/browser` (operator scan)                                           |                                                           |
+| Tests         | Vitest for risky logic in `lib/`; each screen checked in a browser                                   |                                                           |
 
 ## 2. How the browser reaches the API
 
@@ -47,9 +47,9 @@ using it again later ends the session, so requests share one refresh and tabs ta
 | URL                                                                                                                                     | Screen                                                                                    | Role          | Owner | Wave |
 | --------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------- | ------------- | ----- | ---- |
 | `/`                                                                                                                                     | Landing (campus list, install prompt)                                                     | public        | M2    | 1    |
-| `/sign-in`                                                                                                                              | Email → code; from S85 email and password                                                 | public        | M2    | 1    |
-| `/register`                                                                                                                             | Email, campus check, name → code; from S85 a password too                                 | public        | M2    | 1    |
-| `/forgot-password`                                                                                                                      | Email → code → new password (S85)                                                         | public        | A     | 1    |
+| `/sign-in`                                                                                                                              | Email and password                                                                        | public        | M2    | 1    |
+| `/register`                                                                                                                             | Email, campus check, name, password with a strength meter → code                          | public        | M2    | 1    |
+| `/forgot-password`                                                                                                                      | Email → code and new password; also open when signed in, to change a password             | public        | A     | 1    |
 | `/onboarding/profile`                                                                                                                   | Name, gender, department, photo                                                           | any           | M2    | 1    |
 | `/onboarding/home`                                                                                                                      | Home pin on a map (shows the coarse cell it becomes)                                      | rider         | M2    | 1    |
 | `/onboarding/routine`                                                                                                                   | Upload grade report / pick sections (faculty) / office hours (staff)                      | rider         | M3    | 1    |
