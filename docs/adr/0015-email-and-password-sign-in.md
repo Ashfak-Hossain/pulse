@@ -26,8 +26,8 @@ address: once when creating an account, and again to reset a forgotten password.
   person's own name, email and campus as easy guesses. No "one capital, one symbol" rule: it
   accepts `Password@123` and refuses good long passwords, and NIST advises against it.
 - **One answer for every failed sign-in**, after the same work: with no account, the password is
-  checked against a dummy hash. Tries are limited per email and per IP, never with a permanent
-  lock, which would let anyone lock a student out.
+  checked against a dummy hash. Tries are limited per email and per IP. No lock is permanent, or
+  anyone could shut a student out for good.
 - **Sessions do not change:** the cookies, the rotating refresh token and the device list stay.
 
 A code has a purpose (`email_otp.purpose`), so a code sent for one thing cannot do another.
@@ -51,7 +51,10 @@ A code has a purpose (`email_otp.purpose`), so a code sent for one thing cannot 
   Windows, so its install script stays blocked in `pnpm-workspace.yaml`.
 - One sign-in uses about 20 ms of processor time and 19 MiB for that moment. The limits keep a
   flood of tries from using it all.
-- A strong-looking password that has already leaked elsewhere is accepted.
+- A strong-looking password that has already leaked elsewhere is accepted. So are some built from
+  the person's own name, such as `Nusrat@Jahan1`: the score drops, but not always below 3.
+- Someone who knows an email can still use up its limits and block that person for up to an hour.
+  S85 closes this: a browser that signed in before is not blocked, and reset codes get their own limit.
 - A password can be reused or phished, which a code could not in the same way. This makes the
   authenticator app (S81) more important, first of all for admins.
 - The code sign-in keeps working until the web pages ask for a password (S85), then it is removed.

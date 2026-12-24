@@ -13,14 +13,14 @@ safe crews, and settles the shared fares exactly.
 One app, one account type. The `role` on `app_user` decides which screens and endpoints a person
 can use. A person has exactly one role per campus.
 
-| Role             | Who                          | Can do                                                                                     | Signs up how                                 |
-| ---------------- | ---------------------------- | ------------------------------------------------------------------------------------------ | -------------------------------------------- |
-| `student`        | Enrolled student             | Everything a rider does: routine, requests, crews, trips, wallet, safety                   | Campus email code; routine from grade report |
-| `faculty`        | Teacher                      | Same as student; picks the sections they teach instead of uploading a grade report         | Campus email code                            |
-| `staff`          | Office staff                 | Same as student; enters office hours (`schedule_block`)                                    | Campus email code                            |
-| `operator`       | Shuttle operator (simulated) | Fleet, demand board, runs, check-in, earnings. Also a rider if they want                   | Signs in, applies; a campus admin approves   |
-| `campus_admin`   | Runs one university's setup  | Catalog, calendar, zones, meeting points, operators, reports, playground, analytics, flags | Appointed by a platform admin                |
-| `platform_admin` | Runs Pulse itself            | Creates campuses, appoints campus admins, manages models; everything a campus admin can do | Seeded (first one) or appointed by another   |
+| Role             | Who                          | Can do                                                                                     | Signs up how                                         |
+| ---------------- | ---------------------------- | ------------------------------------------------------------------------------------------ | ---------------------------------------------------- |
+| `student`        | Enrolled student             | Everything a rider does: routine, requests, crews, trips, wallet, safety                   | Campus email and password; routine from grade report |
+| `faculty`        | Teacher                      | Same as student; picks the sections they teach instead of uploading a grade report         | Campus email and password                            |
+| `staff`          | Office staff                 | Same as student; enters office hours (`schedule_block`)                                    | Campus email and password                            |
+| `operator`       | Shuttle operator (simulated) | Fleet, demand board, runs, check-in, earnings. Also a rider if they want                   | Signs in, applies; a campus admin approves           |
+| `campus_admin`   | Runs one university's setup  | Catalog, calendar, zones, meeting points, operators, reports, playground, analytics, flags | Appointed by a platform admin                        |
+| `platform_admin` | Runs Pulse itself            | Creates campuses, appoints campus admins, manages models; everything a campus admin can do | Seeded (first one) or appointed by another           |
 
 "Rider" in this plan means student, faculty or staff.
 
@@ -53,18 +53,18 @@ AI, shuttles and the simulator. **Owner**: A = Ashfak, M2, M3.
 
 ### 4.1 Identity and campus
 
-| ID  | Feature                                                                                    | Wave | Owner | API module |
-| --- | ------------------------------------------------------------------------------------------ | ---- | ----- | ---------- |
-| F01 | Campus-email sign-in with a 6-digit code (hashed, 10 min, 5 attempts, rate limits)         | 1    | M2    | auth       |
-| F02 | Sessions: short access token + rotating refresh token, sign out everywhere                 | 1    | M2    | auth       |
-| F03 | Bot check on sign-up (Cloudflare Turnstile, behind a flag)                                 | 2    | M2    | auth       |
-| F04 | Profile: name, gender, department, photo, phone (hidden)                                   | 1    | M2    | users      |
-| F05 | Preferences: home pin as a coarse H3 cell, modes, gender preference, max wait, quiet hours | 1    | M2    | users      |
-| F06 | Own vehicles (car, bike) with seats                                                        | 1    | M2    | users      |
-| F07 | Trusted contacts (up to 3)                                                                 | 2    | M2    | users      |
-| F08 | Platform admin: create campus, email domains, location, catalog format, appoint admins     | 1    | A     | campus     |
-| F09 | Campus admin: gates, zones (polygons), meeting points, terms                               | 1    | M2    | campus     |
-| F10 | Download my data; delete my account                                                        | 3    | M2    | users      |
+| ID  | Feature                                                                                        | Wave | Owner | API module |
+| --- | ---------------------------------------------------------------------------------------------- | ---- | ----- | ---------- |
+| F01 | Sign-in with campus email and password; a 6-digit emailed code confirms the address (ADR 0015) | 1    | M2    | auth       |
+| F02 | Sessions: short access token + rotating refresh token, sign out everywhere                     | 1    | M2    | auth       |
+| F03 | Bot check on sign-up (Cloudflare Turnstile, behind a flag)                                     | 2    | M2    | auth       |
+| F04 | Profile: name, gender, department, photo, phone (hidden)                                       | 1    | M2    | users      |
+| F05 | Preferences: home pin as a coarse H3 cell, modes, gender preference, max wait, quiet hours     | 1    | M2    | users      |
+| F06 | Own vehicles (car, bike) with seats                                                            | 1    | M2    | users      |
+| F07 | Trusted contacts (up to 3)                                                                     | 2    | M2    | users      |
+| F08 | Platform admin: create campus, email domains, location, catalog format, appoint admins         | 1    | A     | campus     |
+| F09 | Campus admin: gates, zones (polygons), meeting points, terms                                   | 1    | M2    | campus     |
+| F10 | Download my data; delete my account                                                            | 3    | M2    | users      |
 
 ### 4.2 Routine and calendar
 

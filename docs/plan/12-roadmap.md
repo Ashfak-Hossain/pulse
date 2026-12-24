@@ -85,18 +85,21 @@ catalog → search sections → preferences.
 
 ### Stage 3 · matching, mail and the web shell
 
-| ID  | Slice                                                                                                                         | Owner | Wave | Dep.     |
-| --- | ----------------------------------------------------------------------------------------------------------------------------- | ----- | ---- | -------- |
-| S33 | `services/roadgraph` (C++17): OSM extract → Dijkstra per cell → `cell_distance` CSV + seed loader                             | A     | 1    | S32      |
-| S34 | `@pulse/matching` 1: candidates (H3 + sweep line), feasibility, blossom pairs + brute-force oracle                            | A     | 1    | S32      |
-| S39 | `@pulse/matching` 2: set-partition DP, Clarke–Wright + LNS, `planBatch`, explanations, booker                                 | A     | 1    | S34      |
-| S79 | API fixes before the web app: refresh cookie path behind `/api`, trust proxy, no-store, `GET /admin/terms`, PATCH preferences | A     | 1    | S29      |
-| S80 | Real OTP mailer: sign-in codes sent by email (Mailpit in dev)                                                                 | A     | 1    | S15, S28 |
-| S40 | Web shell: Next.js app, Tailwind, shadcn in `packages/ui`, API client, sign-in                                                | M2    | 1    | S29, S35 |
-| S83 | Web: landing page with the campus list, `/register`; onboarding follows in its own slice                                      | A     | 1    | S40, S80 |
-| S41 | Calendar: admin events, class change reports + confirmations, `Class*` events                                                 | M2    | 1    | S30      |
-| S42 | Requests: `POST /requests` (go now, planned once), cancel, go-solo, `TripRequested` (feature F001)                            | M3    | 1    | S35      |
-| S54 | Staging: Dockerfiles, `compose.prod.yaml`, Caddy, topics/migrate one-shots, release workflow, runbook; first staging deploy   | A     | 1    | S40, S80 |
+| ID  | Slice                                                                                                                                                           | Owner | Wave | Dep.          |
+| --- | --------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----- | ---- | ------------- |
+| S33 | `services/roadgraph` (C++17): OSM extract → Dijkstra per cell → `cell_distance` CSV + seed loader                                                               | A     | 1    | S32           |
+| S34 | `@pulse/matching` 1: candidates (H3 + sweep line), feasibility, blossom pairs + brute-force oracle                                                              | A     | 1    | S32           |
+| S39 | `@pulse/matching` 2: set-partition DP, Clarke–Wright + LNS, `planBatch`, explanations, booker                                                                   | A     | 1    | S34           |
+| S79 | API fixes before the web app: refresh cookie path behind `/api`, trust proxy, no-store, `GET /admin/terms`, PATCH preferences                                   | A     | 1    | S29           |
+| S80 | Real OTP mailer: sign-in codes sent by email (Mailpit in dev)                                                                                                   | A     | 1    | S15, S28      |
+| S40 | Web shell: Next.js app, Tailwind, shadcn in `packages/ui`, API client, sign-in                                                                                  | M2    | 1    | S29, S35      |
+| S83 | Web: landing page with the campus list, `/register`; onboarding follows in its own slice                                                                        | A     | 1    | S40, S80      |
+| S84 | Passwords in the API: `user_password`, `POST /auth/register`, `/auth/sign-in`, limits (ADR 0015)                                                                | A     | 1    | S83           |
+| S85 | Forgot password (API); web: passwords on `/register` and `/sign-in`, `/forgot-password`; code sign-in removed; nobody can block someone else's sign-in or reset | A     | 1    | S84           |
+| S86 | Caching: Redis helper for slow reads, cache tags for public data, TanStack Query rules, `ETag`; measured before and after                                       | A     | 1    | S85           |
+| S41 | Calendar: admin events, class change reports + confirmations, `Class*` events                                                                                   | M2    | 1    | S30           |
+| S42 | Requests: `POST /requests` (go now, planned once), cancel, go-solo, `TripRequested` (feature F001)                                                              | M3    | 1    | S35           |
+| S54 | Staging: Dockerfiles, `compose.prod.yaml`, Caddy, topics/migrate one-shots, release workflow, runbook; first staging deploy                                     | A     | 1    | S40, S80, S86 |
 
 Hosting is decided before S54 ([11](11-quality-and-ops.md) §4.4). S54 comes this early on purpose: every
 later slice is then proven on a real deploy, not only on a laptop. Each wave's later services (worker
@@ -121,19 +124,19 @@ Real users join only once it passes.
 
 ### Stage 5 · trust and money
 
-| ID  | Slice                                                                                                                 | Owner | Wave | Dep.          |
-| --- | --------------------------------------------------------------------------------------------------------------------- | ----- | ---- | ------------- |
-| S51 | Notifications: notifier consumer, budget, quiet hours, Web Push (VAPID), in-app, email fallback                       | A     | 2    | S15, S45      |
-| S52 | Safety: SOS, safety checks, safe-arrival deadlines, escalation, `sim_sms`, admin SOS console API                      | A     | 2    | S45, S51      |
-| S53 | Projectors: habits, reliability, fairness; standby backfill; no-shows; Autopilot generation job + baseline wait-or-go | A     | 2    | S45           |
-| S81 | Two-factor sign-in: authenticator app (TOTP) after the email code, required for campus admins, recovery codes         | A     | 2    | S29, S44      |
-| S57 | Ledger 2: weekly `ledger.settle` (`minTransfers`), simulated bKash pay, disputes + admin resolve                      | M2    | 2    | S47           |
-| S58 | Web: fare entry/confirm/dispute, wallet, crew ledger, settle                                                          | M2    | 2    | S47, S57      |
-| S59 | Web admin 1: catalog review, calendar, zones/gates/meeting-points map editor, reports, SOS, SMS inbox                 | M2    | 2    | S36, S37, S52 |
-| S60 | Web: notification centre, push opt-in, PWA (Serwist, manifest, install)                                               | M3    | 2    | S51           |
-| S61 | Autopilot + recurring plans: API (moved from S42), screens, suggestion confirm/skip                                   | M3    | 2    | S53           |
-| S62 | Safety centre: ratings, reports, blocks (backend + web), moderation actions                                           | M3    | 2    | S45           |
-| S72 | Playwright e2e of the main journeys + axe accessibility in CI                                                         | M3    | 2    | S55           |
+| ID  | Slice                                                                                                                                                                                            | Owner | Wave | Dep.          |
+| --- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | ----- | ---- | ------------- |
+| S51 | Notifications: notifier consumer, budget, quiet hours, Web Push (VAPID), in-app, email fallback; `UserRegistered`: decide its topic (`profiles` is compacted) and users who registered before it | A     | 2    | S15, S45      |
+| S52 | Safety: SOS, safety checks, safe-arrival deadlines, escalation, `sim_sms`, admin SOS console API                                                                                                 | A     | 2    | S45, S51      |
+| S53 | Projectors: habits, reliability, fairness; standby backfill; no-shows; Autopilot generation job + baseline wait-or-go                                                                            | A     | 2    | S45           |
+| S81 | Two-factor sign-in: authenticator app (TOTP) after the password, required for admins, recovery codes                                                                                             | A     | 2    | S85           |
+| S57 | Ledger 2: weekly `ledger.settle` (`minTransfers`), simulated bKash pay, disputes + admin resolve                                                                                                 | M2    | 2    | S47           |
+| S58 | Web: fare entry/confirm/dispute, wallet, crew ledger, settle                                                                                                                                     | M2    | 2    | S47, S57      |
+| S59 | Web admin 1: catalog review, calendar, zones/gates/meeting-points map editor, reports, SOS, SMS inbox                                                                                            | M2    | 2    | S36, S37, S52 |
+| S60 | Web: notification centre, push opt-in, PWA (Serwist, manifest, install)                                                                                                                          | M3    | 2    | S51           |
+| S61 | Autopilot + recurring plans: API (moved from S42), screens, suggestion confirm/skip                                                                                                              | M3    | 2    | S53           |
+| S62 | Safety centre: ratings, reports, blocks (backend + web), moderation actions                                                                                                                      | M3    | 2    | S45           |
+| S72 | Playwright e2e of the main journeys + axe accessibility in CI                                                                                                                                    | M3    | 2    | S55           |
 
 ### Stage 6 · scale and hardening
 

@@ -90,7 +90,7 @@ packages/
   contracts/      Zod schemas for every API request/response + error shape
   events/         Kafka envelope, topics, event schemas, add-only baselines
   jobs/           RabbitMQ topology, job schemas, retry tiers
-  mail/           SMTP sender shared by the API (sign-in codes) and the email worker
+  mail/           SMTP sender shared by the API (emailed codes) and the email worker
   db/             Drizzle schema, migrations, withCampus(), test helpers
   matching/       pure: candidates, blossom, set partitioning, Clarke–Wright, LNS, seats, wait-or-go, DP noise
   money/          pure: largest remainder, Shapley, postings, balances, minimum transfers
@@ -113,7 +113,7 @@ never by querying the tables directly. This keeps a module movable later.
 | Module            | Owns tables                                                                                                                         | Publishes events (topic)                                                                          |
 | ----------------- | ----------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------- |
 | `health`          | none                                                                                                                                | none                                                                                              |
-| `auth`            | `email_otp`, `auth_session`                                                                                                         | `UserRegistered` (profiles)                                                                       |
+| `auth`            | `email_otp`, `user_password`, `auth_session`                                                                                        | `UserRegistered` (profiles; planned, S51)                                                         |
 | `campus`          | `campus`, `campus_gate`, `term`, `zone`, `meeting_point`                                                                            | `CampusCreated`, `CampusUpdated`, `TermActivated` (campuses)                                      |
 | `users`           | `app_user`, `preference`, `vehicle`, `trusted_contact`, `push_subscription`, `data_export`                                          | `ProfileChanged`, `UserDeleted` (profiles)                                                        |
 | `catalog`         | `catalog_import`, `section`, `section_meeting`                                                                                      | `CatalogImported` (campuses)                                                                      |
@@ -259,19 +259,19 @@ worker 512 MB when training. Total ≈ 3 GB, so a 4 GB host is the minimum.
 
 ## 12. Technology choices
 
-| Area         | Choice                                                                                                                            | Status              |
-| ------------ | --------------------------------------------------------------------------------------------------------------------------------- | ------------------- |
-| Language     | TypeScript 6 strict, ESM; Python 3.13 (uv); C++17                                                                                 | in repo             |
-| Monorepo     | pnpm workspaces + Turborepo                                                                                                       | in repo             |
-| API          | NestJS 12, own Zod pipe (ADR 0002), helmet                                                                                        | in repo             |
-| Database     | PostgreSQL 18 + PostGIS 3.6, Drizzle + node-postgres (ADR 0003)                                                                   | in repo             |
-| Events       | Kafka 4 KRaft (ADR 0004), JSON envelope + Zod (ADR 0005)                                                                          | in repo             |
-| Kafka client | `@platformatic/kafka` (pure TypeScript, no native build)                                                                          | ADR 0006 (proposed) |
-| Jobs         | RabbitMQ 4, `amqplib` 2.x (built-in recovery)                                                                                     | ADR 0008 (proposed) |
-| Realtime     | Socket.IO + `@socket.io/redis-adapter` + redis-emitter                                                                            | proposed (D22)      |
-| Auth         | Email OTP, JWT access (15 min) + opaque rotating refresh, cookies                                                                 | proposed (D20)      |
-| Geo          | `h3-js` (resolution 8 home cells), PostGIS, OSM                                                                                   | proposed            |
-| ML runtime   | `onnxruntime-node`                                                                                                                | proposed            |
-| Frontend     | Next.js, Tailwind, shadcn/ui, TanStack Query, react-hook-form, MapLibre GL + OpenFreeMap tiles, Serwist, pdf.js, Socket.IO client | chosen 2026-11-01   |
-| Tests        | Vitest, fast-check, Testcontainers, Playwright, axe, pytest, Toxiproxy                                                            | in repo / planned   |
-| Logs         | `nestjs-pino`, JSON, redaction of personal fields                                                                                 | proposed            |
+| Area         | Choice                                                                                                                                     | Status              |
+| ------------ | ------------------------------------------------------------------------------------------------------------------------------------------ | ------------------- |
+| Language     | TypeScript 6 strict, ESM; Python 3.13 (uv); C++17                                                                                          | in repo             |
+| Monorepo     | pnpm workspaces + Turborepo                                                                                                                | in repo             |
+| API          | NestJS 12, own Zod pipe (ADR 0002), helmet                                                                                                 | in repo             |
+| Database     | PostgreSQL 18 + PostGIS 3.6, Drizzle + node-postgres (ADR 0003)                                                                            | in repo             |
+| Events       | Kafka 4 KRaft (ADR 0004), JSON envelope + Zod (ADR 0005)                                                                                   | in repo             |
+| Kafka client | `@platformatic/kafka` (pure TypeScript, no native build)                                                                                   | ADR 0006 (proposed) |
+| Jobs         | RabbitMQ 4, `amqplib` 2.x (built-in recovery)                                                                                              | ADR 0008 (proposed) |
+| Realtime     | Socket.IO + `@socket.io/redis-adapter` + redis-emitter                                                                                     | proposed (D22)      |
+| Auth         | Email + password (Argon2id), emailed code to confirm the address; JWT access (15 min) + opaque rotating refresh, cookies                   | ADR 0015, D20       |
+| Geo          | `h3-js` (resolution 8 home cells), PostGIS, OSM                                                                                            | proposed            |
+| ML runtime   | `onnxruntime-node`                                                                                                                         | proposed            |
+| Frontend     | Next.js, Tailwind, shadcn/ui, TanStack Query, Zustand, react-hook-form, MapLibre GL + OpenFreeMap tiles, Serwist, pdf.js, Socket.IO client | chosen 2026-11-01   |
+| Tests        | Vitest, fast-check, Testcontainers, Playwright, axe, pytest, Toxiproxy                                                                     | in repo / planned   |
+| Logs         | `nestjs-pino`, JSON, redaction of personal fields                                                                                          | proposed            |
