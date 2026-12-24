@@ -24,7 +24,7 @@
   },
   "devDependencies": {
     "fast-check": "catalog:",
-    "testcontainers": "^12.2.2",
+    "testcontainers": "^12.2.3",
     "typescript": "catalog:",
     "vitest": "catalog:"
   }
