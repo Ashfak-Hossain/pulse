@@ -314,7 +314,7 @@ describe('/me and /me/preferences over HTTP', () => {
 
   it('keeps a zone that is someone’s home zone from being deleted (409)', async () => {
     const signedIn = await signInOverHttp(app, mailer, origin, newEmail());
-    const { userId, access: cookie } = await turnOnAuthenticator(app, origin, signedIn);
+    const { userId, access: cookie } = await turnOnAuthenticator(app, mailer, origin, signedIn);
     await http()
       .put('/me/preferences')
       .set('Origin', origin)

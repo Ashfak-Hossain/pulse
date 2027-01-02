@@ -9,7 +9,7 @@ import {
   type SignInBody,
   signInCodeBodySchema,
   type SignInCodeBody,
-  type SignInResult,
+  type SignedInOrChallenge,
 } from '@pulse/contracts';
 import type { Request, Response } from 'express';
 import { ZodValidationPipe } from '../common/zod-validation.pipe.js';
@@ -46,7 +46,7 @@ export class PasswordController {
     @Body(new ZodValidationPipe(signInBodySchema)) body: SignInBody,
     @Req() req: Request,
     @Res({ passthrough: true }) res: Response,
-  ): Promise<SignInResult> {
+  ): Promise<SignedInOrChallenge> {
     const result = await this.passwords.signIn(body, callerOf(req));
     return 'challenge' in result ? result : this.replaceSession(req, res, result);
   }
@@ -62,14 +62,15 @@ export class PasswordController {
     return this.replaceSession(req, res, await this.authenticators.signIn(body, callerOf(req)));
   }
 
-  // Signs in as well: the code has just proven who this is, except for the authenticator
+  // Signs in as well, since the emailed code proved who this is. An account with an authenticator
+  // gets a challenge instead
   @Post('password/reset')
   @HttpCode(200)
   async reset(
     @Body(new ZodValidationPipe(resetPasswordBodySchema)) body: ResetPasswordBody,
     @Req() req: Request,
     @Res({ passthrough: true }) res: Response,
-  ): Promise<SignInResult> {
+  ): Promise<SignedInOrChallenge> {
     const result = await this.passwords.reset(body, callerOf(req));
     return 'challenge' in result ? result : this.replaceSession(req, res, result);
   }

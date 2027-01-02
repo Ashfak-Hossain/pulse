@@ -90,7 +90,7 @@ export {
   signInBodySchema,
   signInCodeBodySchema,
   signInEmailSchema,
-  signInResultSchema,
+  signedInOrChallengeSchema,
   turnOnAuthenticatorBodySchema,
   userRoleSchema,
   userStatusSchema,
@@ -112,7 +112,7 @@ export {
   type SignedInResult,
   type SignInBody,
   type SignInCodeBody,
-  type SignInResult,
+  type SignedInOrChallenge,
   type TurnOnAuthenticatorBody,
 } from './auth.js';
 export { personNameSchema } from './visible-text.js';

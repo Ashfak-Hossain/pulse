@@ -296,7 +296,7 @@ export class SessionService {
     const revoked = await withCampus(this.db, user.campusId, (tx) =>
       revoke(tx, [eq(authSession.userId, user.id), eq(authSession.familyId, familyId)], 'sign_out'),
     );
-    return revoked > 0;
+    return revoked.length > 0;
   }
 
   // One new auth_session row and the tokens that point at it. expiresAt is SQL so it uses the
@@ -366,14 +366,12 @@ export async function endSessionsForPasswordReset(tx: Transaction, userId: strin
  * Signs a user out everywhere because their authenticator is new. False when the session that asks
  * for it has ended in the meantime: then the caller must roll back.
  */
-export async function endSessionsForAuthenticatorChange(
+export async function endSessionsForNewAuthenticator(
   tx: Transaction,
   { id, familyId }: SignedInUser,
 ): Promise<boolean> {
-  const mine = eq(authSession.userId, id);
-  const own = await revoke(tx, [mine, eq(authSession.familyId, familyId)], 'authenticator_changed');
-  await revoke(tx, [mine], 'authenticator_changed');
-  return own > 0;
+  const ended = await revoke(tx, [eq(authSession.userId, id)], 'authenticator_changed');
+  return ended.includes(familyId);
 }
 
 /** Signs a user out everywhere because the authenticator:reset CLI removed their authenticator. */
@@ -385,7 +383,7 @@ export async function endSessionsForAuthenticatorReset(
 }
 
 /**
- * Revokes every live row matching all conditions and returns how many it revoked.
+ * Revokes every live row matching all conditions and returns the device (family_id) of each.
  *
  * Repeated until nothing is left: under READ COMMITTED one UPDATE sees only rows committed
  * when it started. A refresh holding a row lock makes it wait, and the child row that refresh
@@ -396,21 +394,21 @@ async function revoke(
   tx: Transaction,
   conditions: [SQL, ...SQL[]],
   reason: RevokeReason,
-): Promise<number> {
-  let total = 0;
+): Promise<string[]> {
+  const families: string[] = [];
 
   for (;;) {
     const revoked = await tx
       .update(authSession)
       .set({ revokedAt: sql`now()`, revokeReason: reason })
       .where(and(...conditions, isNull(authSession.revokedAt)))
-      .returning({ id: authSession.id });
+      .returning({ familyId: authSession.familyId });
 
     if (revoked.length === 0) {
-      return total;
+      return families;
     }
 
-    total += revoked.length;
+    families.push(...revoked.map((row) => row.familyId));
   }
 }
 

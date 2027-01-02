@@ -59,7 +59,7 @@ describe('POST /admin/campuses, against a real database', () => {
   async function signInAs(role: 'campus_admin' | 'platform_admin', email: string) {
     const device = await signIn(app, mailer, origin, email);
     await owner.update(appUser).set({ role }).where(eq(appUser.id, device.userId));
-    return turnOnAuthenticator(app, origin, device);
+    return turnOnAuthenticator(app, mailer, origin, device);
   }
 
   const campusesWithSlug = (slug: string) =>

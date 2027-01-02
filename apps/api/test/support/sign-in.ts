@@ -77,7 +77,7 @@ export async function signIn(
   origin: string,
   email: string,
   headers: Record<string, string> = {},
-): Promise<Device> {
+): Promise<Device & { email: string }> {
   const post = (path: string, body: object) =>
     request(app.getHttpServer())
       .post(path)
@@ -96,6 +96,7 @@ export async function signIn(
   }
   const setCookie = [res.headers['set-cookie'] ?? []].flat();
   return {
+    email,
     userId: signedInResultSchema.parse(res.body).user.id,
     access: cookieValue(setCookie, 'pulse_at'),
     refresh: cookieValue(setCookie, 'pulse_rt'),
@@ -111,11 +112,27 @@ export function appCode(secret: string, stepsAhead = 0): string {
   return new TOTP({ secret }).generate({ timestamp: Date.now() + stepsAhead * 30_000 });
 }
 
+/** The emailed code that the first setup of an authenticator needs, as its request body wants it. */
+export async function setupEmailCode(
+  app: INestApplication<App>,
+  mailer: RecordingMailer,
+  origin: string,
+  device: { email: string; access: string },
+): Promise<{ requestId: string; code: string }> {
+  const res = await request(app.getHttpServer())
+    .post('/auth/authenticator/email-code')
+    .set({ Origin: origin, Cookie: device.access })
+    .expect(202);
+  const { requestId } = otpRequestAcceptedSchema.parse(res.body);
+  return { requestId, code: mailer.codeFor(device.email) };
+}
+
 /** Turns an authenticator on over HTTP, as an admin must before any admin route. */
 export async function turnOnAuthenticator(
   app: INestApplication<App>,
+  mailer: RecordingMailer,
   origin: string,
-  device: Device,
+  device: Device & { email: string },
 ): Promise<Device & { secret: string; recoveryCodes: string[] }> {
   const post = (path: string, body: object) =>
     request(app.getHttpServer())
@@ -124,7 +141,8 @@ export async function turnOnAuthenticator(
       .send(body)
       .expect(200);
 
-  const setup = await post('/auth/authenticator/setup', { password: PASSWORD });
+  const emailCode = await setupEmailCode(app, mailer, origin, device);
+  const setup = await post('/auth/authenticator/setup', { password: PASSWORD, emailCode });
   const { setupToken, secret } = authenticatorSetupSchema.parse(setup.body);
   const res = await post('/auth/authenticator', { setupToken, code: appCode(secret) });
   const setCookie = [res.headers['set-cookie'] ?? []].flat();

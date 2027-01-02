@@ -78,7 +78,7 @@ describe('Creating and activating terms over HTTP', () => {
       .update(appUser)
       .set({ role: 'campus_admin' })
       .where(eq(appUser.id, signedIn.userId));
-    return (await turnOnAuthenticator(app, origin, signedIn)).access;
+    return (await turnOnAuthenticator(app, mailer, origin, signedIn)).access;
   }
 
   beforeAll(async () => {

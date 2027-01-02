@@ -112,7 +112,7 @@ describe('app_user and email_otp', () => {
   });
 
   it('gives a code a known purpose that the app cannot change later', async () => {
-    for (const purpose of ['register', 'reset'] as const)
+    for (const purpose of ['register', 'reset', 'authenticator'] as const)
       expect(
         await inA((tx) => tx.insert(emailOtp).values({ ...otp(a.id, userA.email), purpose })),
       ).toBeUndefined();

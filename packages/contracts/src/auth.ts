@@ -26,7 +26,7 @@ export const userRoleSchema = z.enum([
 ]);
 export const userStatusSchema = z.enum(['pending_profile', 'active', 'suspended', 'deleted']);
 
-/** What an emailed code may be used for. A code for one never works for another. */
+/** What someone without a session can ask an emailed code for. One for the other never works. */
 export const codePurposeSchema = z.enum(['register', 'reset']);
 export type CodePurpose = z.infer<typeof codePurposeSchema>;
 
@@ -107,8 +107,11 @@ export const authenticatorChallengeSchema = z.strictObject({
 export type AuthenticatorChallenge = z.infer<typeof authenticatorChallengeSchema>;
 
 /** Response of sign-in and password reset. */
-export const signInResultSchema = z.union([signedInResultSchema, authenticatorChallengeSchema]);
-export type SignInResult = z.infer<typeof signInResultSchema>;
+export const signedInOrChallengeSchema = z.union([
+  signedInResultSchema,
+  authenticatorChallengeSchema,
+]);
+export type SignedInOrChallenge = z.infer<typeof signedInOrChallengeSchema>;
 
 // Text, like the emailed code: a number would drop leading zeros
 const appCodeSchema = z.string().regex(/^\d{6}$/);
@@ -139,8 +142,15 @@ export const authenticatorProofBodySchema = z.strictObject({
 });
 export type AuthenticatorProofBody = z.infer<typeof authenticatorProofBodySchema>;
 
-/** Body of POST /auth/authenticator/setup. The code is needed when one is already on. */
-export const authenticatorSetupBodySchema = authenticatorProofBodySchema.partial({ code: true });
+/**
+ * Body of POST /auth/authenticator/setup. The first time it needs emailCode, from POST
+ * /auth/authenticator/email-code: the password alone may be stolen. Later it needs code instead.
+ */
+export const authenticatorSetupBodySchema = z.strictObject({
+  password: signInBodySchema.shape.password,
+  code: secondStepCodeSchema.optional(),
+  emailCode: z.strictObject({ requestId: emailProof.requestId, code: emailProof.code }).optional(),
+});
 export type AuthenticatorSetupBody = z.infer<typeof authenticatorSetupBodySchema>;
 
 /** Response of POST /auth/authenticator/setup. uri is what the QR code holds. */

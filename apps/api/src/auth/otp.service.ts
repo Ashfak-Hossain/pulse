@@ -7,7 +7,7 @@ import {
 } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { randomUUID } from 'node:crypto';
-import type { CodePurpose, OtpRequestAccepted, RegisterBody } from '@pulse/contracts';
+import type { OtpRequestAccepted, RegisterBody } from '@pulse/contracts';
 import {
   and,
   appUser,
@@ -35,7 +35,7 @@ import {
   type OtpKeys,
   sameHash,
 } from './otp-code.js';
-import { OTP_MAILER, type OtpMailer } from './otp-mailer.js';
+import { type EmailedCodePurpose, OTP_MAILER, type OtpMailer } from './otp-mailer.js';
 import { type Hit, type RateLimit, RateLimiter } from './rate-limiter.js';
 
 // The email_otp CHECK allows attempts 0–5, so a code dies at exactly this many wrong tries
@@ -77,7 +77,11 @@ export class OtpService {
    * Same 202 whether or not the address can sign in, so nobody can probe for accounts. The one
    * exception is a failed send (503, see sendFailed).
    */
-  async request(email: string, purpose: CodePurpose, caller: Caller): Promise<OtpRequestAccepted> {
+  async request(
+    email: string,
+    purpose: EmailedCodePurpose,
+    caller: Caller,
+  ): Promise<OtpRequestAccepted> {
     const ipHash = hashIp(this.keys, caller.ip);
     const emailHash = hashSubject(this.keys, 'email', email);
     const browser = knownBrowser(this.keys, email, caller);
@@ -169,7 +173,7 @@ export class OtpService {
   async useCode(
     tx: Transaction,
     { email, requestId, code }: EmailProof,
-    purpose: CodePurpose,
+    purpose: EmailedCodePurpose,
   ): Promise<boolean> {
     // Locks every live code, because a right one uses up the others too. Always in id order, or two
     // requests could deadlock. A second request with the same code waits here, then finds it used

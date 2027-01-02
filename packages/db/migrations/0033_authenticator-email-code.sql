@@ -1,0 +1,2 @@
+ALTER TABLE "email_otp" DROP CONSTRAINT "email_otp_purpose_valid";--> statement-breakpoint
+ALTER TABLE "email_otp" ADD CONSTRAINT "email_otp_purpose_valid" CHECK ("email_otp"."purpose" in ('register', 'reset', 'authenticator'));

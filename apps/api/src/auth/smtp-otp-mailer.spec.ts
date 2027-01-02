@@ -17,6 +17,8 @@ describe('SmtpOtpMailer', () => {
   it.each([
     ['register', 'Confirm your email for Pulse', 'asked to create a Pulse account'],
     ['reset', 'Reset your Pulse password', 'asked for a new password'],
+    // Here someone else really is in the account, so the email must not say to ignore it
+    ['authenticator', 'Add an authenticator app to Pulse', 'someone else is in your account'],
   ] as const)('emails a %s code that says what it is for', async (purpose, subject, reason) => {
     const { mailer, sent } = recordingSender();
 

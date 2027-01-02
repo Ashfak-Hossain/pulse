@@ -38,6 +38,7 @@ import {
   PASSWORD,
   recordingMailer,
   requestCode,
+  setupEmailCode,
   signIn,
   turnOnAuthenticator,
 } from './support/sign-in.js';
@@ -48,6 +49,8 @@ const run = randomUUID().slice(0, 8);
 const appName = `authenticator-${run}`;
 const domain = `authenticator-${run}.test`;
 const NEW_PASSWORD = 'moon-desk-fern-cloud';
+
+type SignedInDevice = Device & { email: string };
 
 describe('Authenticator app over HTTP', () => {
   let app: INestApplication<App>;
@@ -66,7 +69,7 @@ describe('Authenticator app over HTTP', () => {
 
   const newEmail = () => `student-${randomUUID().slice(0, 8)}@${domain}`;
   const device = (email: string) => signIn(app, mailer, origin, email);
-  const turnOn = (signedIn: Device) => turnOnAuthenticator(app, origin, signedIn);
+  const turnOn = (signedIn: SignedInDevice) => turnOnAuthenticator(app, mailer, origin, signedIn);
   async function withAuthenticator() {
     const email = newEmail();
     return { email, ...(await turnOn(await device(email))) };
@@ -76,6 +79,9 @@ describe('Authenticator app over HTTP', () => {
     post('/auth/authenticator/setup', { password: PASSWORD, ...body }, cookie);
   const startSetup = async (cookie: string, body?: object) =>
     authenticatorSetupSchema.parse((await setup(cookie, body).expect(200)).body);
+  const emailCodeFor = (signedIn: SignedInDevice) => setupEmailCode(app, mailer, origin, signedIn);
+  const firstSetup = async (signedIn: SignedInDevice) =>
+    startSetup(signedIn.access, { emailCode: await emailCodeFor(signedIn) });
   const passwordStep = (email: string, password = PASSWORD) =>
     post('/auth/sign-in', { email, password });
   const challengeFor = async (email: string, password?: string) =>
@@ -171,7 +177,7 @@ describe('Authenticator app over HTTP', () => {
         recoveryCodesLeft: 0,
       });
 
-      const { setupToken, secret, uri } = await startSetup(laptop.access);
+      const { setupToken, secret, uri } = await firstSetup(laptop);
       expect(uri).toContain(`secret=${secret}`);
       // Nothing is saved before the app has shown that it has the secret
       expect(await row(laptop.userId)).toBeUndefined();
@@ -198,13 +204,40 @@ describe('Authenticator app over HTTP', () => {
         'WRONG_PASSWORD',
       );
 
-      const { setupToken, secret } = await startSetup(laptop.access);
+      const { setupToken, secret } = await firstSetup(laptop);
       const body = { setupToken, code: appCode(secret) };
       expect(errorOf(await post('/auth/authenticator', body, phone.access).expect(400))).toBe(
         'SETUP_EXPIRED',
       );
       await post('/auth/authenticator', body).expect(401);
       expect(await row(laptop.userId)).toBeUndefined();
+    });
+
+    // Or someone with a leaked password could add their own app, and the owner could not get back in
+    it('needs a code from the mailbox the first time, which works once and only for this', async () => {
+      const signedIn = await device(newEmail());
+      const { email, access } = signedIn;
+      const refused = async (emailCode?: object) =>
+        errorOf(await setup(access, { emailCode }).expect(400));
+      expect(await refused()).toBe('WRONG_EMAIL_CODE');
+      const forReset = await requestCode(app, mailer, origin, email, 'reset');
+      expect(await refused({ requestId: forReset.requestId, code: forReset.code })).toBe(
+        'WRONG_EMAIL_CODE',
+      );
+
+      const used = await emailCodeFor(signedIn);
+      await setup(access, { emailCode: used }).expect(200);
+      expect(await refused(used)).toBe('WRONG_EMAIL_CODE');
+
+      // Each wrong try is saved, although the request fails: after five the code is dead
+      const emailCode = await emailCodeFor(signedIn);
+      const wrong = { ...emailCode, code: emailCode.code === '000000' ? '000001' : '000000' };
+      for (let i = 0; i < 5; i++) expect(await refused(wrong)).toBe('WRONG_EMAIL_CODE');
+      expect(await refused(emailCode)).toBe('WRONG_EMAIL_CODE');
+
+      // Without a session nobody can have this email sent
+      await post('/auth/authenticator/email-code', {}).expect(401);
+      await post('/auth/otp/request', { email, purpose: 'authenticator' }).expect(400);
     });
 
     it('replaces one only with a code, and the old app works until the new one is confirmed', async () => {
@@ -225,7 +258,7 @@ describe('Authenticator app over HTTP', () => {
     it.each(['first', 'second'])('leaves no session of a sign-in that came %s', async (order) => {
       const email = newEmail();
       const laptop = await device(email);
-      const { setupToken, secret } = await startSetup(laptop.access);
+      const { setupToken, secret } = await firstSetup(laptop);
       const turnItOn = () =>
         post('/auth/authenticator', { setupToken, code: appCode(secret) }, laptop.access);
       const signInNow = () => passwordStep(email);
@@ -246,7 +279,7 @@ describe('Authenticator app over HTTP', () => {
     it('fails when a password reset ends the session first', async () => {
       const email = newEmail();
       const thief = await device(email);
-      const { setupToken, secret } = await startSetup(thief.access);
+      const { setupToken, secret } = await firstSetup(thief);
       const { requestId, code } = await requestCode(app, mailer, origin, email, 'reset');
       const [reset, turnedOn] = await queued(
         thief.userId,
@@ -307,12 +340,26 @@ describe('Authenticator app over HTTP', () => {
       expect(reset.headers['set-cookie']).toBeUndefined();
       const { challenge } = authenticatorChallengeSchema.parse(reset.body);
 
+      // More often than the limit: someone with the old password cannot use up the owner's tries
+      for (const code of Array.from({ length: 6 }, () => appCode(secret, 20)))
+        expect(errorOf(await codeStep(old, code).expect(400))).toBe('CHALLENGE_EXPIRED');
       expect(errorOf(await codeStep(old, recoveryCodes[0] ?? '').expect(400))).toBe(
         'CHALLENGE_EXPIRED',
       );
       await codeStep(challenge, appCode(secret, 1)).expect(200);
       await passwordStep(email).expect(400);
       await passwordStep(email, NEW_PASSWORD).expect(200);
+    });
+
+    // Any code would do otherwise, and the session would count as one that used a code
+    it('goes back to the password when it was turned off in between', async () => {
+      const { email, access, secret, recoveryCodes } = await withAuthenticator();
+      const challenge = await challengeFor(email);
+      const proof = { password: PASSWORD, code: recoveryCodes[0] };
+      await post('/auth/authenticator/turn-off', proof, access).expect(204);
+      const refused = await codeStep(challenge, appCode(secret, 1)).expect(400);
+      expect(errorOf(refused)).toBe('CHALLENGE_EXPIRED');
+      expect(refused.headers['set-cookie']).toBeUndefined();
     });
 
     it('refuses a suspended account', async () => {
@@ -338,6 +385,11 @@ describe('Authenticator app over HTTP', () => {
         { password: PASSWORD, code: appCode(secret, 1) },
         access,
       ).expect(429);
+
+      // Recovery codes are counted apart, so the way back in stays open
+      await codeStep(challenge, recoveryCodes[1] ?? '').expect(200);
+      for (let i = 0; i < 5; i++) await codeStep(challenge, 'aaaa-aaaa-aaaa').expect(400);
+      await codeStep(challenge, recoveryCodes[2] ?? '').expect(429);
     });
 
     it('stops after thirty wrong codes in a day', async () => {
@@ -352,10 +404,12 @@ describe('Authenticator app over HTTP', () => {
     });
 
     it('stops a stolen session that guesses the password', async () => {
-      const { access } = await device(newEmail());
-      await setup(access).expect(200);
-      for (let i = 0; i < 10; i++) await setup(access, { password: 'wrong' }).expect(400);
-      await setup(access).expect(429);
+      const email = newEmail();
+      const stolen = await device(email);
+      const own = await device(email);
+      for (let i = 0; i < 10; i++) await setup(stolen.access, { password: 'wrong' }).expect(400);
+      await setup(stolen.access).expect(429);
+      await firstSetup(own);
     });
   });
 

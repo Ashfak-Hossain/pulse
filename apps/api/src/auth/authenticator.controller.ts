@@ -6,6 +6,7 @@ import {
   type AuthenticatorSetupBody,
   authenticatorSetupBodySchema,
   type AuthenticatorStatus,
+  type OtpRequestAccepted,
   type RecoveryCodes,
   type TurnOnAuthenticatorBody,
   turnOnAuthenticatorBodySchema,
@@ -16,6 +17,7 @@ import { AuthCookies } from './auth-cookies.js';
 import { CurrentUser } from './auth.guard.js';
 import { AuthenticatorService } from './authenticator.service.js';
 import { callerOf } from './caller.js';
+import { OtpService } from './otp.service.js';
 import type { SignedInUser } from './session.service.js';
 
 // For people who are signed in. The code at sign-in is in password.controller.ts
@@ -23,6 +25,7 @@ import type { SignedInUser } from './session.service.js';
 export class AuthenticatorController {
   constructor(
     private readonly authenticators: AuthenticatorService,
+    private readonly emailedCodes: OtpService,
     private readonly cookies: AuthCookies,
   ) {}
 
@@ -31,13 +34,21 @@ export class AuthenticatorController {
     return this.authenticators.status(user);
   }
 
+  // For the first setup. Goes to the account's own address, whoever asks
+  @Post('email-code')
+  @HttpCode(202)
+  emailCode(@CurrentUser() user: SignedInUser, @Req() req: Request): Promise<OtpRequestAccepted> {
+    return this.emailedCodes.request(user.email, 'authenticator', callerOf(req));
+  }
+
   @Post('setup')
   @HttpCode(200)
   setup(
     @CurrentUser() user: SignedInUser,
     @Body(new ZodValidationPipe(authenticatorSetupBodySchema)) body: AuthenticatorSetupBody,
+    @Req() req: Request,
   ): Promise<AuthenticatorSetup> {
-    return this.authenticators.setup(user, body);
+    return this.authenticators.setup(user, body, callerOf(req));
   }
 
   @Post()

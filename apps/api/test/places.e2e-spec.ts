@@ -101,7 +101,7 @@ describe('Gates, zones and meeting points over HTTP', () => {
       .update(appUser)
       .set({ role: 'campus_admin' })
       .where(eq(appUser.id, signedIn.userId));
-    const { userId, access } = await turnOnAuthenticator(app, origin, signedIn);
+    const { userId, access } = await turnOnAuthenticator(app, mailer, origin, signedIn);
     return { userId, cookie: access };
   }
 

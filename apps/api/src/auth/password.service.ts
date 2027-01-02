@@ -210,11 +210,11 @@ export class PasswordService {
     const campus = await this.campuses.forEmail(email);
     const stored = campus && (await this.storedPassword(campus.id, email));
     const right = await checkPassword(password, stored?.hash);
-    const signedIn =
+    const result =
       stored && right
-        ? await this.openSession(stored, password, ipHash, caller.userAgent)
+        ? await this.finishPasswordStep(stored, password, ipHash, caller.userAgent)
         : undefined;
-    if (!signedIn) {
+    if (!result) {
       throw new BadRequestException({
         message: 'Wrong email or password',
         code: 'INVALID_CREDENTIALS',
@@ -222,7 +222,7 @@ export class PasswordService {
     }
 
     await Promise.all(spent.map(([limit, subject]) => this.limiter.giveBack(limit, subject)));
-    return signedIn;
+    return result;
   }
 
   private async storedPassword(
@@ -244,10 +244,10 @@ export class PasswordService {
     return row;
   }
 
-  // Starts a session (or asks for a code), and replaces a hash made with older settings. Undefined for a blocked account
-  // or a password that is no longer right. The row is locked: a password reset waits, then
-  // finds this session and ends it
-  private async openSession(
+  // Starts a session, or asks for a code when there is an authenticator. Also replaces a hash made
+  // with older settings. Undefined for a blocked account or a password that is no longer right.
+  // The row is locked: a password reset waits, then ends the session made here
+  private async finishPasswordStep(
     stored: StoredPassword,
     password: string,
     ipHash: string,
@@ -282,7 +282,12 @@ export class PasswordService {
 
     // Changed since we read it. Another sign-in may only have renewed it, so check the new one
     if (!(await checkPassword(password, result.changedTo))) return undefined;
-    return this.openSession({ ...stored, hash: result.changedTo }, password, ipHash, userAgent);
+    return this.finishPasswordStep(
+      { ...stored, hash: result.changedTo },
+      password,
+      ipHash,
+      userAgent,
+    );
   }
 
   // Call it with the password row locked, see AuthenticatorService

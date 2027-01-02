@@ -117,6 +117,11 @@ function accessCookie(response: Response): string {
   return line?.split(';')[0] ?? '';
 }
 
+// The API answers after the mail server took the email, so it is already there
+async function emailedCode(email: string): Promise<string> {
+  return /^\d{6}$/m.exec((await latestTextTo(email)) ?? '')?.[0] ?? '';
+}
+
 /**
  * Sets the admin's first password over HTTP with the code from the email in Mailpit, as an appointed
  * admin does, and returns the access cookie.
@@ -126,8 +131,7 @@ async function signIn(email: string): Promise<string> {
   const accepted = await post('/auth/otp/request', { email, purpose: 'reset' });
   expect(accepted.status).toBe(202);
   const { requestId } = (await accepted.json()) as { requestId: string };
-  // The API answers after the mail server took the email, so it is already there
-  const code = /^\d{6}$/m.exec((await latestTextTo(email)) ?? '')?.[0] ?? '';
+  const code = await emailedCode(email);
   // With a mail server set, neither the code nor the address may reach the log
   expect(code).toMatch(/^\d{6}$/);
   const logged = api.lines.slice(from).map((line) => line.text);
@@ -139,7 +143,11 @@ async function signIn(email: string): Promise<string> {
 
 /** Turns an authenticator on, with the code an app would show, and returns the new access cookie. */
 async function turnOnAuthenticator(cookie: string): Promise<string> {
-  const setup = await post('/auth/authenticator/setup', { password }, cookie);
+  const emailed = await post('/auth/authenticator/email-code', {}, cookie);
+  expect(emailed.status).toBe(202);
+  const { requestId } = (await emailed.json()) as { requestId: string };
+  const emailCode = { requestId, code: await emailedCode(adminEmail) };
+  const setup = await post('/auth/authenticator/setup', { password, emailCode }, cookie);
   expect(setup.status).toBe(200);
   const { setupToken, secret } = (await setup.json()) as { setupToken: string; secret: string };
   const code = new TOTP({ secret }).generate();
@@ -221,6 +229,14 @@ describe('a new campus, from the API to one email', () => {
       },
     ]);
 
+    const events = await owner
+      .select({ id: outboxEvent.id })
+      .from(outboxEvent)
+      .where(
+        and(eq(outboxEvent.aggregateId, admin?.id ?? ''), eq(outboxEvent.type, 'ProfileChanged')),
+      );
+    expect(events).toHaveLength(1);
+
     expect((await grant(`missing-${run}`)).code).toBe(1);
     const offDomain = await runCli(
       'api',
@@ -229,7 +245,10 @@ describe('a new campus, from the API to one email', () => {
       env,
     );
     expect(offDomain.code).toBe(1);
-    expect((await runCli('api', 'admin-grant', [], env)).code).toBe(2);
+    // Without --email, Node's own error message would repeat the address
+    const bare = await runCli('api', 'admin-grant', [adminEmail], env);
+    expect(bare.code).toBe(2);
+    expect(bare.stderr).not.toContain(adminEmail);
   });
 
   it('sends exactly one email for a campus created through the API', async () => {

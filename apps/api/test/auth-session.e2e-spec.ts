@@ -205,7 +205,7 @@ describe('Sessions, cookies and guards over HTTP', () => {
   describe('@Roles', () => {
     it('reads the role from the database, not from the token', async () => {
       const device = await signInOverHttp(app, mailer, origin, `role-${run}@${domain}`);
-      const { userId, access } = await turnOnAuthenticator(app, origin, device);
+      const { userId, access } = await turnOnAuthenticator(app, mailer, origin, device);
       await http().get('/probe/admin').set('Cookie', access).expect(403);
 
       // Same token (it still says "student"); the database now says campus_admin

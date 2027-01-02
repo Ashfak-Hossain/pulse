@@ -68,7 +68,7 @@ describe('Appointing and revoking admins over HTTP', () => {
   async function signInWithRole(role: 'campus_admin' | 'platform_admin', email: string) {
     const device = await signInAs(email);
     await owner.update(appUser).set({ role }).where(eq(appUser.id, device.userId));
-    return turnOnAuthenticator(app, origin, device);
+    return turnOnAuthenticator(app, mailer, origin, device);
   }
   const userRow = async (id: string) => {
     const [row] = await owner.select().from(appUser).where(eq(appUser.id, id));
@@ -176,7 +176,7 @@ describe('Appointing and revoking admins over HTTP', () => {
     // The pending account is theirs at first sign-in, already with the role
     const device = await signInAs(email);
     expect(device.userId).toBe(admin.id);
-    const { access } = await turnOnAuthenticator(app, origin, device);
+    const { access } = await turnOnAuthenticator(app, mailer, origin, device);
     await http().get('/admin/terms').set('Cookie', access).expect(200);
   });
 
