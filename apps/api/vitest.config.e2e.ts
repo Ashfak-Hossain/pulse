@@ -15,6 +15,7 @@ export default defineConfig({
       REDIS_URL: 'redis://127.0.0.1:1',
       OTP_PEPPER: 'e2e-otp-pepper-not-a-secret-0123456789abcdefgh',
       JWT_SECRET: 'e2e-jwt-secret-not-a-secret-0123456789abcdefgh',
+      AUTHENTICATOR_KEY: 'e2e-authenticator-key-not-a-secret-0123456789ab',
       APP_ORIGIN: 'http://localhost:3000',
       // The default. Pinned, or a developer's own .env (/api/auth) would change the cookies
       REFRESH_COOKIE_PATH: '/auth',

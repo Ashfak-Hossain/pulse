@@ -12,6 +12,7 @@ export {
   appUser,
   emailOtp,
   userPassword,
+  userAuthenticator,
   authSession,
   campusGate,
   zone,
