@@ -241,8 +241,12 @@ describe('Authenticator app over HTTP', () => {
     });
 
     it('replaces one only with a code, and the old app works until the new one is confirmed', async () => {
-      const { email, access, secret, recoveryCodes } = await withAuthenticator();
+      const signedIn = await withAuthenticator();
+      const { email, access, secret, recoveryCodes } = signedIn;
       expect(errorOf(await setup(access).expect(400))).toBe('WRONG_CODE');
+      // The mailbox is only for the first one
+      const emailCode = await emailCodeFor(signedIn);
+      expect(errorOf(await setup(access, { emailCode }).expect(400))).toBe('WRONG_CODE');
 
       const next = await startSetup(access, { code: recoveryCodes[0] });
       await codeStep(await challengeFor(email), appCode(secret, 1)).expect(200);
@@ -340,13 +344,13 @@ describe('Authenticator app over HTTP', () => {
       expect(reset.headers['set-cookie']).toBeUndefined();
       const { challenge } = authenticatorChallengeSchema.parse(reset.body);
 
-      // More often than the limit: someone with the old password cannot use up the owner's tries
-      for (const code of Array.from({ length: 6 }, () => appCode(secret, 20)))
-        expect(errorOf(await codeStep(old, code).expect(400))).toBe('CHALLENGE_EXPIRED');
-      expect(errorOf(await codeStep(old, recoveryCodes[0] ?? '').expect(400))).toBe(
-        'CHALLENGE_EXPIRED',
-      );
+      // Far over the limits and all at once: someone with the old password cannot use up the
+      // owner's tries
+      const tries = Array.from({ length: 20 }, () => [appCode(secret, 20), recoveryCodes[0] ?? '']);
+      const refused = await Promise.all(tries.flat().map((code) => codeStep(old, code)));
+      expect(new Set(refused.map(errorOf))).toEqual(new Set(['CHALLENGE_EXPIRED']));
       await codeStep(challenge, appCode(secret, 1)).expect(200);
+      await codeStep(challenge, recoveryCodes[0] ?? '').expect(200);
       await passwordStep(email).expect(400);
       await passwordStep(email, NEW_PASSWORD).expect(200);
     });

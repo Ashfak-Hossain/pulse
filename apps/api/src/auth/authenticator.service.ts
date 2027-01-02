@@ -60,14 +60,15 @@ import {
 // A right answer gives its hit back
 const LIMITS = {
   // Codes are counted per user. Only someone with the right password gets that far, so a stranger
-  // cannot keep the owner out. 3 of a million codes are right at any moment: 30 tries a day find one about once in 11,000 days
-  code: { name: 'authenticator-code', max: 5, windowSec: 900 },
-  codePerDay: { name: 'authenticator-code-day', max: 30, windowSec: 86_400 },
+  // cannot keep the owner out
+  appCode: { name: 'authenticator-code', max: 5, windowSec: 900 },
+  // 3 of a million codes are right at any moment: 30 tries a day find one about once in 11,000 days
+  appCodePerDay: { name: 'authenticator-code-day', max: 30, windowSec: 86_400 },
   // Apart from the app's codes, so that using those up does not block the way back in. 60 random
   // bits cannot be guessed, so no limit for the day
   recoveryCode: { name: 'recovery-code', max: 5, windowSec: 900 },
   // Counted per device, before the password is checked: a stolen session must not become a place to
-  // guess it, and must not use up the owner's tries
+  // guess it, and can block at most the device it was taken from
   password: { name: 'password-again', max: 10, windowSec: 900 },
 } as const satisfies Record<string, RateLimit>;
 
@@ -91,6 +92,9 @@ const challengeSchema = z.strictObject({
  * user_password, user_authenticator, auth_session. Sign-in is the exception: it takes app_user last,
  * because the foreign key of its new auth_session row locks it. So turnOn and the
  * authenticator:reset command lock app_user only FOR SHARE, which lets that lock pass.
+ *
+ * setup locks email_otp last and a password reset locks it first. That is safe, because each locks
+ * only the codes of its own purpose.
  *
  * Sign-in holds the password row. So while an authenticator is turned on, a sign-in either finishes
  * first and is signed out again, or waits and then sees that it needs a code.
@@ -156,6 +160,12 @@ export class AuthenticatorService {
     const opened = openToken(this.keys.sealKey, 'sign-in', challenge, challengeSchema);
     if (!opened) throw challengeExpired();
 
+    // Before the try is counted: an old challenge must not use up the owner's tries
+    const hash = await withCampus(this.db, opened.campusId, (tx) =>
+      passwordHashOf(tx, opened.userId),
+    );
+    if (!isStillThePassword(hash, opened.passwordMark)) throw challengeExpired();
+
     const spent = await this.countCode(opened.userId, code);
     const signedIn = await withCampus(this.db, opened.campusId, async (tx) => {
       const [row] = await tx
@@ -169,8 +179,8 @@ export class AuthenticatorService {
           ),
         )
         .for('update', { of: userPassword });
-      // A reset since the first step: whoever started it knows only the old password
-      if (!row || markOf(row.hash) !== opened.passwordMark) return undefined;
+      // Again under the lock: a reset may have come in between
+      if (!row || !isStillThePassword(row.hash, opened.passwordMark)) return undefined;
 
       const result = await this.useCode(tx, opened.userId, code);
       // Turned off since the first step: the password is enough again
@@ -183,7 +193,7 @@ export class AuthenticatorService {
       });
       return { user: row.user, tokens };
     });
-    // Also for a dead challenge: no code was checked, and an old one must not use up the owner's tries
+    // Also for a challenge that died in between: no code was checked
     await this.giveBack(spent);
     if (!signedIn) throw challengeExpired();
     return signedIn;
@@ -206,10 +216,10 @@ export class AuthenticatorService {
       if (!emailCode) return false;
       return this.emailedCodes.useCode(tx, { email: user.email, ...emailCode }, 'authenticator');
     });
-    // Out here, not in the transaction: that has to commit, it counts the wrong try
+    // Thrown after the commit, because the transaction holds the count of wrong tries
     if (!proven) {
       throw new BadRequestException({
-        message: 'Wrong or expired code from the email',
+        message: 'A valid code from the email is needed',
         code: 'WRONG_EMAIL_CODE',
       });
     }
@@ -374,8 +384,8 @@ export class AuthenticatorService {
       isAppCode(code)
         ? [
             // The short limit first: once it is full, more tries do not use up the day
-            [LIMITS.code, userId],
-            [LIMITS.codePerDay, userId],
+            [LIMITS.appCode, userId],
+            [LIMITS.appCodePerDay, userId],
           ]
         : [[LIMITS.recoveryCode, userId]],
     );
@@ -408,6 +418,10 @@ const secretContext = (userId: string) => `secret:${userId}`;
 // Says "still the same password" without putting the hash itself in a browser
 const markOf = (passwordHash: string) =>
   createHash('sha256').update(passwordHash).digest('base64url');
+
+// False after a reset: whoever started the sign-in knows only the old password
+const isStillThePassword = (hash: string | undefined, mark: string) =>
+  hash !== undefined && markOf(hash) === mark;
 
 const wrongPassword = () =>
   new BadRequestException({ message: 'Wrong password', code: 'WRONG_PASSWORD' });
