@@ -66,3 +66,24 @@ export const requestsArb = (maxLength: number) =>
         }),
       ),
     );
+
+// The oracle for matchings: the best total weight over every possible matching. The lowest vertex
+// left either stays alone or takes one of its neighbours; try all of them.
+export function bestTotalWeight(
+  vertexCount: number,
+  edges: ReadonlyArray<readonly [number, number, number]>,
+): number {
+  const bestFrom = (vertex: number, taken: ReadonlySet<number>): number => {
+    if (vertex >= vertexCount) return 0;
+    if (taken.has(vertex)) return bestFrom(vertex + 1, taken);
+
+    const totals = edges.flatMap(([a, b, weight]) => {
+      const other = a === vertex ? b : b === vertex ? a : undefined;
+      if (other === undefined || other < vertex || taken.has(other)) return [];
+      return [weight + bestFrom(vertex + 1, new Set([...taken, other]))];
+    });
+    return Math.max(bestFrom(vertex + 1, taken), ...totals);
+  };
+
+  return bestFrom(0, new Set());
+}
