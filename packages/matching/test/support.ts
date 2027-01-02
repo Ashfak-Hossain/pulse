@@ -67,23 +67,27 @@ export const requestsArb = (maxLength: number) =>
       ),
     );
 
-// The oracle for matchings: the best total weight over every possible matching. The lowest vertex
-// left either stays alone or takes one of its neighbours; try all of them.
+// The oracle for matchings: the best total weight over every possible matching. The highest vertex
+// of a set either stays alone or takes one of its neighbours in the set; try all of them. A set of
+// vertices is a bitmask, and best[set] remembers its answer, so keep the graphs small.
 export function bestTotalWeight(
   vertexCount: number,
   edges: ReadonlyArray<readonly [number, number, number]>,
 ): number {
-  const bestFrom = (vertex: number, taken: ReadonlySet<number>): number => {
-    if (vertex >= vertexCount) return 0;
-    if (taken.has(vertex)) return bestFrom(vertex + 1, taken);
+  const neighbours = Array.from({ length: vertexCount }, (): Array<[number, number]> => []);
+  for (const [a, b, weight] of edges) {
+    neighbours[Math.max(a, b)]?.push([1 << Math.min(a, b), weight]);
+  }
 
-    const totals = edges.flatMap(([a, b, weight]) => {
-      const other = a === vertex ? b : b === vertex ? a : undefined;
-      if (other === undefined || other < vertex || taken.has(other)) return [];
-      return [weight + bestFrom(vertex + 1, new Set([...taken, other]))];
-    });
-    return Math.max(bestFrom(vertex + 1, taken), ...totals);
-  };
-
-  return bestFrom(0, new Set());
+  const best = [0];
+  for (let set = 1; set < 1 << vertexCount; set++) {
+    const highest = 31 - Math.clz32(set);
+    const others = set ^ (1 << highest);
+    let total = best[others] ?? NaN;
+    for (const [bit, weight] of neighbours[highest] ?? []) {
+      if (others & bit) total = Math.max(total, weight + (best[others ^ bit] ?? NaN));
+    }
+    best.push(total);
+  }
+  return best.at(-1) ?? NaN;
 }
