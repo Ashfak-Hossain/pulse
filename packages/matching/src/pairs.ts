@@ -11,9 +11,9 @@ export interface PlannedGroup {
 
 // Splits the open requests into the pairs that together save the most road distance.
 //
-// Every pair that may ride together and saves something becomes an edge, weighted by the metres
-// it saves. The matching then picks the best edges, with every rider in at most one. Requests in
-// no pair are simply missing from the result.
+// Every pair of near neighbours that may ride together and saves something becomes an edge,
+// weighted by the metres it saves. The matching then picks the best edges, with every rider in at
+// most one. Requests in no pair are simply missing from the result.
 //
 // The same requests give the same pairs, whatever order they come in.
 // Cost: the candidate search, one two-stop route per candidate, and O(n³) for the matching.
