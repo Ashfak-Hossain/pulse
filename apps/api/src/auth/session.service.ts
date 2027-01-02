@@ -376,6 +376,14 @@ export async function endSessionsForAuthenticatorChange(
   return own > 0;
 }
 
+/** Signs a user out everywhere because the authenticator:reset CLI removed their authenticator. */
+export async function endSessionsForAuthenticatorReset(
+  tx: Transaction,
+  userId: string,
+): Promise<void> {
+  await revoke(tx, [eq(authSession.userId, userId)], 'authenticator_changed');
+}
+
 /**
  * Revokes every live row matching all conditions and returns how many it revoked.
  *

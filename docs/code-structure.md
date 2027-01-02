@@ -36,12 +36,15 @@ apps/worker/src/
 apps/api/src/
   main.ts          starts the API
   admin-grant.ts   command line: makes the first platform admin (pnpm admin:grant)
+  authenticator-reset.ts
+                   command line: removes a lost authenticator app (pnpm authenticator:reset)
   app.module.ts    joins the modules; app.setup.ts sets up what every request goes through
   admins/ auth/ campus/ catalog/ course/ fare/ health/ me/ places/ term/
                    one Nest module per domain: x.module.ts, x.controller.ts, x.service.ts
                    (only the files it needs: health/ has no service; auth/ has several)
                    A module uses another's exported service, e.g. CampusService.idBySlug
-  common/ config/ db/  used across the app (common/ holds the Zod pipe and page cursors)
+  common/ config/ db/  used across the app (common/ holds the Zod pipe, page cursors and what
+                   the two commands share)
 
 apps/web/
   app/             routes: what a page shows and which features it puts together

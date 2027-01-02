@@ -8,6 +8,7 @@
     "dev": "nest start --watch",
     "start": "node dist/main.js",
     "admin:grant": "node dist/admin-grant.js",
+    "authenticator:reset": "node dist/authenticator-reset.js",
     "typecheck": "tsc --noEmit",
     "lint": "eslint .",
     "test": "vitest run",
