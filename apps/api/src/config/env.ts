@@ -19,6 +19,10 @@ const envSchema = z
     OTP_PEPPER: secret,
     // Signs every access token. Whoever has it can sign in as anyone; changing it signs everyone out
     JWT_SECRET: secret,
+    // Encrypts every authenticator secret and keys the recovery code hashes. Changing or losing it
+    // breaks both: everyone who uses an authenticator app is locked out, so keep a copy outside the
+    // server
+    AUTHENTICATOR_KEY: secret,
     // The web app's origin; every request that changes something must carry it (OriginGuard)
     APP_ORIGIN: z
       .url({ protocol: /^https?$/ })
@@ -45,6 +49,10 @@ const envSchema = z
   .refine((env) => env.JWT_SECRET !== env.OTP_PEPPER, {
     path: ['JWT_SECRET'],
     message: 'must differ from OTP_PEPPER',
+  })
+  .refine((env) => ![env.JWT_SECRET, env.OTP_PEPPER].includes(env.AUTHENTICATOR_KEY), {
+    path: ['AUTHENTICATOR_KEY'],
+    message: 'must differ from JWT_SECRET and OTP_PEPPER',
   })
   // Production always sits behind Caddy, whose path the browser sees; the /auth default would
   // quietly break refresh there

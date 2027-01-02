@@ -4,6 +4,7 @@ const appUrl = 'postgres://pulse_app:fake-test-pw@127.0.0.1:5432/pulse';
 const redisUrl = 'redis://127.0.0.1:6379';
 const pepper = 'ab'.repeat(32);
 const jwtSecret = 'cd'.repeat(32);
+const authenticatorKey = 'ef'.repeat(32);
 // What every boot needs; each test adds or breaks one key
 const required = {
   NODE_ENV: 'development',
@@ -11,6 +12,7 @@ const required = {
   REDIS_URL: redisUrl,
   OTP_PEPPER: pepper,
   JWT_SECRET: jwtSecret,
+  AUTHENTICATOR_KEY: authenticatorKey,
   APP_ORIGIN: 'http://localhost:3000',
 };
 const production = {
@@ -82,7 +84,7 @@ describe('validateEnv', () => {
   });
 
   // A deploy that forgets NODE_ENV must not boot as development, where codes go to the log
-  it.each(['NODE_ENV', 'REDIS_URL', 'OTP_PEPPER', 'JWT_SECRET', 'APP_ORIGIN'])(
+  it.each(['NODE_ENV', 'REDIS_URL', 'OTP_PEPPER', 'JWT_SECRET', 'AUTHENTICATOR_KEY', 'APP_ORIGIN'])(
     'rejects a missing %s',
     (key) => {
       const env: Record<string, string> = { ...required };
@@ -153,6 +155,10 @@ describe('validateEnv', () => {
   // Anyone who knows the JWT secret can sign in as anyone: same strength rule as the pepper
   it('rejects a JWT_SECRET equal to OTP_PEPPER', () => {
     expect(() => validateEnv({ ...required, JWT_SECRET: pepper })).toThrow(/JWT_SECRET/);
+  });
+
+  it.each([pepper, jwtSecret])('rejects an AUTHENTICATOR_KEY used for another job', (key) => {
+    expect(() => validateEnv({ ...required, AUTHENTICATOR_KEY: key })).toThrow(/AUTHENTICATOR_KEY/);
   });
 
   it('rejects a short JWT_SECRET', () => {
