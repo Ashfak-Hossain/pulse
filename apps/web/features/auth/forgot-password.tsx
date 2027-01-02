@@ -3,8 +3,10 @@
 import { zodResolver } from '@hookform/resolvers/zod';
 import { otpRequestBodySchema, resetPasswordBodySchema } from '@pulse/contracts';
 import { Button } from '@pulse/ui/button';
+import { useRouter } from 'next/navigation';
 import { useState } from 'react';
 import { Controller, useForm, useWatch } from 'react-hook-form';
+import { toast } from 'sonner';
 import { AuthLink } from './auth-link';
 import { CodeField, SentTo } from './code-field';
 import { EmailField, emailMessage } from './email-field';
@@ -17,13 +19,42 @@ import {
   useStrengthRule,
 } from './new-password-field';
 import { ResendCode } from './resend-code';
+import { SecondStep } from './second-step';
 import { useEmailFromOtherPages } from './typed-email';
 
-/** The email first, then its code and the new password together, which also signs in. */
+/**
+ * The email first, then the emailed code and the new password together. That also signs in, unless
+ * the account has an authenticator app: then the app's code comes last.
+ */
 export function ForgotPassword() {
   const [sent, setSent] = useState<SentCode | null>(null);
+  const [challenge, setChallenge] = useState<string | null>(null);
+  const router = useRouter();
+
+  if (challenge) {
+    const signInInstead = () => {
+      toast.success('Your new password is saved. Sign in with it.');
+      // Keeps ?next=
+      router.replace(`/sign-in${window.location.search}`);
+    };
+    return (
+      <SecondStep
+        challenge={challenge}
+        passwordSaved
+        onBack={signInInstead}
+        onExpired={signInInstead}
+      />
+    );
+  }
   if (!sent) return <EmailStep onSent={setSent} />;
-  return <NewPasswordStep sent={sent} onSent={setSent} onChangeEmail={() => setSent(null)} />;
+  return (
+    <NewPasswordStep
+      sent={sent}
+      onSent={setSent}
+      onChangeEmail={() => setSent(null)}
+      onChallenge={setChallenge}
+    />
+  );
 }
 
 function EmailStep({ onSent }: { onSent: (sent: SentCode) => void }) {
@@ -77,9 +108,10 @@ type NewPasswordStepProps = {
   sent: SentCode;
   onSent: (sent: SentCode) => void;
   onChangeEmail: () => void;
+  onChallenge: (challenge: string) => void;
 };
 
-function NewPasswordStep({ sent, onSent, onChangeEmail }: NewPasswordStepProps) {
+function NewPasswordStep({ sent, onSent, onChangeEmail, onChallenge }: NewPasswordStepProps) {
   const reset = useResetPassword();
   const rule = useStrengthRule();
   const {
@@ -115,6 +147,9 @@ function NewPasswordStep({ sent, onSent, onChangeEmail }: NewPasswordStepProps) 
     reset.mutate(
       { email: sent.email, requestId: sent.requestId, ...form },
       {
+        onSuccess: (answer) => {
+          if ('challenge' in answer) onChallenge(answer.challenge);
+        },
         onError: (error) =>
           isApiError(error, 'WEAK_PASSWORD')
             ? refuse('password', WEAK_PASSWORD_MESSAGE)

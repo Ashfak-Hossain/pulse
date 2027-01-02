@@ -3,13 +3,16 @@ import { Field, FieldError, FieldLabel } from '@pulse/ui/field';
 import { useId, type ComponentProps } from 'react';
 import type { SentCode } from './mutations';
 
-type CodeFieldProps = ComponentProps<typeof CodeInput> & { problem: string | undefined };
+type CodeFieldProps = ComponentProps<typeof CodeInput> & {
+  label?: string;
+  problem: string | undefined;
+};
 
-export function CodeField({ problem, ...props }: CodeFieldProps) {
+export function CodeField({ label = '6-digit code', problem, ...props }: CodeFieldProps) {
   const id = useId();
   return (
     <Field>
-      <FieldLabel htmlFor={id}>6-digit code</FieldLabel>
+      <FieldLabel htmlFor={id}>{label}</FieldLabel>
       <CodeInput
         {...props}
         id={id}
