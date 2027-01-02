@@ -48,26 +48,27 @@ flowchart TB
 Every app validates its env with Zod at startup and refuses to start on a bad value (the API does
 this already for `PORT`, `HOST`, `DATABASE_URL`).
 
-| Variable                                                                                 | api                | worker | web | Notes                                                           |
-| ---------------------------------------------------------------------------------------- | ------------------ | ------ | --- | --------------------------------------------------------------- |
-| `NODE_ENV`, `LOG_LEVEL`                                                                  | ✔                  | ✔      | ✔   |                                                                 |
-| `APP_ORIGIN`                                                                             | ✔                  | ✔      | ✔   | e.g. `https://pulse.example.com`; Origin check, links in emails |
-| `DATABASE_URL`                                                                           | ✔                  |        |     | `pulse_app`                                                     |
-| `RELAY_DATABASE_URL`, `NOTIFIER_DATABASE_URL` (one per consumer)                         |                    | ✔      |     | `pulse_relay`, `pulse_notifier` (ADR 0009)                      |
-| `MIGRATION_DATABASE_URL`                                                                 |                    |        |     | migration step only (owner `pulse`)                             |
-| `REDIS_URL`                                                                              | ✔                  | ✔      |     |                                                                 |
-| `KAFKA_BROKERS`                                                                          | ✔ (locations only) | ✔      |     |                                                                 |
-| `AMQP_URL`                                                                               | ✔ (import jobs)    | ✔      |     |                                                                 |
-| `JWT_SECRET`, `JWT_KID`                                                                  | ✔                  |        |     | ≥ 32 random bytes                                               |
-| `OTP_PEPPER`, `IP_HASH_KEY`, `FILE_SIGNING_KEY`                                          | ✔                  | ✔      |     |                                                                 |
-| `VAPID_PUBLIC_KEY`, `VAPID_PRIVATE_KEY`, `VAPID_SUBJECT`                                 | ✔                  | ✔      |     |                                                                 |
-| `SMTP_URL`, `MAIL_FROM`                                                                  | ✔ (emailed codes)  | ✔      |     | Mailpit in dev; the API needs both in production                |
-| `FILE_STORE`, `FILE_DIR` or `S3_ENDPOINT`, `S3_BUCKET`, `S3_ACCESS_KEY`, `S3_SECRET_KEY` | ✔                  | ✔      |     | `local` or `s3`                                                 |
-| `TURNSTILE_SECRET`                                                                       | ✔                  |        |     | flag `auth.turnstile`                                           |
-| `GEMINI_API_KEY`, `GEMINI_MODEL`                                                         |                    | ✔      |     | flag `ai.onboarding_agent`                                      |
-| `WORKER_ROLES`                                                                           |                    | ✔      |     | `relay,consumers,jobs,scheduler`                                |
-| `SIM_ENABLED`, `SIM_TOKEN`                                                               | ✔                  |        |     | must be off in production (validated)                           |
-| `NEXT_PUBLIC_*`                                                                          |                    |        | ✔   | only public values (VAPID public key, tile URL)                 |
+| Variable                                                                                 | api                | worker | web | Notes                                                                                            |
+| ---------------------------------------------------------------------------------------- | ------------------ | ------ | --- | ------------------------------------------------------------------------------------------------ |
+| `NODE_ENV`, `LOG_LEVEL`                                                                  | ✔                  | ✔      | ✔   |                                                                                                  |
+| `APP_ORIGIN`                                                                             | ✔                  | ✔      | ✔   | e.g. `https://pulse.example.com`; Origin check, links in emails                                  |
+| `DATABASE_URL`                                                                           | ✔                  |        |     | `pulse_app`                                                                                      |
+| `RELAY_DATABASE_URL`, `NOTIFIER_DATABASE_URL` (one per consumer)                         |                    | ✔      |     | `pulse_relay`, `pulse_notifier` (ADR 0009)                                                       |
+| `MIGRATION_DATABASE_URL`                                                                 |                    |        |     | migration step only (owner `pulse`)                                                              |
+| `REDIS_URL`                                                                              | ✔                  | ✔      |     |                                                                                                  |
+| `KAFKA_BROKERS`                                                                          | ✔ (locations only) | ✔      |     |                                                                                                  |
+| `AMQP_URL`                                                                               | ✔ (import jobs)    | ✔      |     |                                                                                                  |
+| `JWT_SECRET`, `JWT_KID`                                                                  | ✔                  |        |     | ≥ 32 random bytes                                                                                |
+| `AUTHENTICATOR_KEY`                                                                      | ✔                  |        |     | ≥ 32 random bytes, different from the others. Losing it locks out everyone with an authenticator |
+| `OTP_PEPPER`, `IP_HASH_KEY`, `FILE_SIGNING_KEY`                                          | ✔                  | ✔      |     |                                                                                                  |
+| `VAPID_PUBLIC_KEY`, `VAPID_PRIVATE_KEY`, `VAPID_SUBJECT`                                 | ✔                  | ✔      |     |                                                                                                  |
+| `SMTP_URL`, `MAIL_FROM`                                                                  | ✔ (emailed codes)  | ✔      |     | Mailpit in dev; the API needs both in production                                                 |
+| `FILE_STORE`, `FILE_DIR` or `S3_ENDPOINT`, `S3_BUCKET`, `S3_ACCESS_KEY`, `S3_SECRET_KEY` | ✔                  | ✔      |     | `local` or `s3`                                                                                  |
+| `TURNSTILE_SECRET`                                                                       | ✔                  |        |     | flag `auth.turnstile`                                                                            |
+| `GEMINI_API_KEY`, `GEMINI_MODEL`                                                         |                    | ✔      |     | flag `ai.onboarding_agent`                                                                       |
+| `WORKER_ROLES`                                                                           |                    | ✔      |     | `relay,consumers,jobs,scheduler`                                                                 |
+| `SIM_ENABLED`, `SIM_TOKEN`                                                               | ✔                  |        |     | must be off in production (validated)                                                            |
+| `NEXT_PUBLIC_*`                                                                          |                    |        | ✔   | only public values (VAPID public key, tile URL)                                                  |
 
 Secrets never live in the repo; `.env.example` lists names with fake values.
 
@@ -145,15 +146,15 @@ out unless we build our own image.
 
 ### 4.5 Operations
 
-| Topic            | Plan                                                                                                                                               |
-| ---------------- | -------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Health           | `/health` (liveness), `/health/ready` (PG, Redis, Kafka producer, RabbitMQ channel)                                                                |
-| Logs             | JSON to stdout; `docker compose logs`; 7-day rotation                                                                                              |
-| Metrics (light)  | Admin analytics page. Locally Kafka UI (`console` profile) and the RabbitMQ web UI; in production none is published (S54 decides on an SSH tunnel) |
-| Backups          | Nightly `pg_dump` to the file store (S3 bucket in production), 14 days kept; restore tested once before the pilot                                  |
-| Secrets          | `.env` on the host, `chmod 600`, never in images                                                                                                   |
-| Runbook          | `docs/runbook.md` (S54): start/stop, deploy, rollback, restore, replay a DLQ, rotate secrets                                                       |
-| Monitoring stack | Out of scope (proposal); uptime check via a free pinger on `/api/health/ready`                                                                     |
+| Topic            | Plan                                                                                                                                                                                                                   |
+| ---------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Health           | `/health` (liveness), `/health/ready` (PG, Redis, Kafka producer, RabbitMQ channel)                                                                                                                                    |
+| Logs             | JSON to stdout; `docker compose logs`; 7-day rotation                                                                                                                                                                  |
+| Metrics (light)  | Admin analytics page. Locally Kafka UI (`console` profile) and the RabbitMQ web UI; in production none is published (S54 decides on an SSH tunnel)                                                                     |
+| Backups          | Nightly `pg_dump` to the file store (S3 bucket in production), 14 days kept; restore tested once before the pilot. `AUTHENTICATOR_KEY` is not in the dump: keep a copy outside the server, and never next to the dumps |
+| Secrets          | `.env` on the host, `chmod 600`, never in images                                                                                                                                                                       |
+| Runbook          | `docs/runbook.md` (S54): start/stop, deploy, rollback, restore, replay a DLQ, rotate secrets, reset a lost authenticator (`pnpm authenticator:reset`)                                                                  |
+| Monitoring stack | Out of scope (proposal); uptime check via a free pinger on `/api/health/ready`                                                                                                                                         |
 
 ## 5. Definition of done (every slice)
 

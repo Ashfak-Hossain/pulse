@@ -1,0 +1,16 @@
+$kind: http-example
+request:
+  url: "{{baseUrl}}/auth/authenticator/turn-off"
+  method: POST
+  headers:
+    Accept: application/json
+    Content-Type: application/json
+    Origin: http://localhost:3000
+  body:
+    type: json
+    content: |-
+      {"password": "<your password>", "code": "f7wy-6mrs-5kcv"}
+response:
+  statusCode: 204
+  statusText: No Content
+order: 1000

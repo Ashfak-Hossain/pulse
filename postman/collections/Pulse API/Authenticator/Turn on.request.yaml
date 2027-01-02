@@ -1,0 +1,31 @@
+$kind: http-request
+name: Turn on
+description: "The first code from the app proves that it has the secret. Saves the authenticator, signs every device out and gives this one new cookies that count as \"used the authenticator\". The recovery codes are shown only here. 400 WRONG_CODE; 400 SETUP_EXPIRED after 10 minutes or from another device."
+url: "{{baseUrl}}/auth/authenticator"
+method: POST
+headers:
+  Accept: application/json
+  Content-Type: application/json
+  Origin: "{{appOrigin}}"
+body:
+  type: json
+  content: |-
+    {"setupToken": "{{setupToken}}", "code": "{{appCode}}"}
+scripts:
+  - type: afterResponse
+    code: |-
+      pm.test('status is 200 (400 SETUP_EXPIRED: run Set up again)', () => pm.response.to.have.status(200));
+      pm.test('shows 10 recovery codes', () => {
+        const { recoveryCodes } = pm.response.json();
+        pm.expect(recoveryCodes).to.have.lengthOf(10);
+        pm.environment.set('recoveryCode', recoveryCodes[0]);
+      });
+      pm.test('this device gets new session cookies', () => {
+        const setCookie = pm.response.headers.filter((h) => h.key.toLowerCase() === 'set-cookie').map((h) => h.value);
+        for (const name of ['pulse_at', 'pulse_rt']) {
+          pm.expect(setCookie.some((c) => c.startsWith(`${name}=`) && c.includes('HttpOnly'))).to.equal(true);
+        }
+      });
+    language: text/javascript
+examples: .resources/Turn on.resources/examples
+order: 2000

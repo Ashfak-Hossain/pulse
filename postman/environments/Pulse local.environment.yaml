@@ -28,6 +28,18 @@ values:
     value: ''
   - key: newPassword
     value: ''
+  - key: setupToken
+    value: ''
+  - key: authenticatorSecret
+    value: ''
+  - key: appCode
+    value: ''
+  - key: nextAppCode
+    value: ''
+  - key: challenge
+    value: ''
+  - key: recoveryCode
+    value: ''
   - key: gateName
     value: ''
   - key: gateId

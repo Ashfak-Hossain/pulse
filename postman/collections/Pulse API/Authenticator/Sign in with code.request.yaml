@@ -1,0 +1,33 @@
+$kind: http-request
+name: Sign in with code
+description: "The second step: a code from the app, or a recovery code in the same field. Sets the session cookies. An admin runs this right after Sign in from the Auth folder. 400 CHALLENGE_EXPIRED after 5 minutes, or when the password or the authenticator changed meanwhile: start with the password again."
+url: "{{baseUrl}}/auth/sign-in/authenticator"
+method: POST
+headers:
+  Accept: application/json
+  Content-Type: application/json
+  Origin: "{{appOrigin}}"
+body:
+  type: json
+  content: |-
+    {"challenge": "{{challenge}}", "code": "{{nextAppCode}}"}
+scripts:
+  - type: afterResponse
+    code: |-
+      pm.test('status is 200 (400 CHALLENGE_EXPIRED: sign in with the password again; WRONG_CODE: the code was used, wait 30 seconds)', () =>
+        pm.response.to.have.status(200),
+      );
+      pm.test('answers the user and nothing else', () => {
+        const body = pm.response.json();
+        pm.expect(Object.keys(body)).to.eql(['user']);
+        pm.expect(body.user.email).to.equal(pm.environment.get('sessionEmail'));
+      });
+      pm.test('sets both session cookies, hidden from page scripts', () => {
+        const setCookie = pm.response.headers.filter((h) => h.key.toLowerCase() === 'set-cookie').map((h) => h.value);
+        for (const name of ['pulse_at', 'pulse_rt']) {
+          pm.expect(setCookie.some((c) => c.startsWith(`${name}=`) && c.includes('HttpOnly'))).to.equal(true);
+        }
+      });
+    language: text/javascript
+examples: .resources/Sign in with code.resources/examples
+order: 6000
