@@ -5,13 +5,13 @@ import { otpRequestBodySchema, resetPasswordBodySchema } from '@pulse/contracts'
 import { Button } from '@pulse/ui/button';
 import { useRouter } from 'next/navigation';
 import { useState } from 'react';
-import { Controller, useForm, useWatch } from 'react-hook-form';
+import { useController, useForm, useWatch } from 'react-hook-form';
 import { toast } from 'sonner';
 import { AuthLink } from './auth-link';
 import { CodeField, SentTo } from './code-field';
 import { EmailField, emailMessage } from './email-field';
 import { isApiError, sendCodeMessage, WEAK_PASSWORD_MESSAGE, wrongCodeMessage } from './messages';
-import { useResetPassword, useSendCode, type SentCode } from './mutations';
+import { sendCode, useResetPassword, useSendCode, type SentCode } from './mutations';
 import {
   AccountOfPassword,
   NewPasswordField,
@@ -58,7 +58,7 @@ export function ForgotPassword() {
 }
 
 function EmailStep({ onSent }: { onSent: (sent: SentCode) => void }) {
-  const sendCode = useSendCode();
+  const codeRequest = useSendCode();
   const { register, handleSubmit, setError, setValue, formState } = useForm({
     resolver: zodResolver(otpRequestBodySchema.pick({ email: true })),
     defaultValues: { email: '' },
@@ -66,8 +66,8 @@ function EmailStep({ onSent }: { onSent: (sent: SentCode) => void }) {
   useEmailFromOtherPages((email) => setValue('email', email));
 
   const submit = handleSubmit(({ email }) => {
-    if (sendCode.isPending) return;
-    sendCode.mutate(
+    if (codeRequest.isPending) return;
+    codeRequest.mutate(
       { email, purpose: 'reset' },
       {
         onSuccess: onSent,
@@ -91,8 +91,8 @@ function EmailStep({ onSent }: { onSent: (sent: SentCode) => void }) {
         </p>
       </div>
       <EmailField {...register('email')} problem={emailMessage(formState.errors.email)} />
-      <Button type="submit" aria-disabled={sendCode.isPending}>
-        {sendCode.isPending ? 'Sending…' : 'Send code'}
+      <Button type="submit" aria-disabled={codeRequest.isPending}>
+        {codeRequest.isPending ? 'Sending…' : 'Send code'}
       </Button>
       <p className="text-muted-foreground">
         Remember it?{' '}
@@ -129,6 +129,8 @@ function NewPasswordStep({ sent, onSent, onChangeEmail, onChallenge }: NewPasswo
     // Not on every key: after one wrong code it would complain about each digit of the next
     reValidateMode: 'onSubmit',
   });
+  // Before register('password'): after a refused submit, the first field to register gets the focus
+  const { field: codeField } = useController({ control, name: 'code' });
   const { code: codeError, password: passwordError } = formState.errors;
   const password = useWatch({ control, name: 'password' });
   // The API also knows the names, so it can still refuse one that passes here
@@ -170,21 +172,15 @@ function NewPasswordStep({ sent, onSent, onChangeEmail, onChallenge }: NewPasswo
           <h1 className="text-4xl text-balance">Enter the code and a new password</h1>
           <SentTo sent={sent} />
         </div>
-        <Controller
-          control={control}
-          name="code"
-          render={({ field }) => (
-            <CodeField
-              {...field}
-              onChange={(code) => {
-                clearErrors('code');
-                field.onChange(code);
-              }}
-              problem={
-                codeError && (codeError.type === 'api' ? codeError.message : 'Enter all 6 digits.')
-              }
-            />
-          )}
+        <CodeField
+          {...codeField}
+          onChange={(code) => {
+            clearErrors('code');
+            codeField.onChange(code);
+          }}
+          problem={
+            codeError && (codeError.type === 'api' ? codeError.message : 'Enter all 6 digits.')
+          }
         />
         <AccountOfPassword email={sent.email} />
         <NewPasswordField
@@ -204,6 +200,7 @@ function NewPasswordStep({ sent, onSent, onChangeEmail, onChallenge }: NewPasswo
       <ResendCode
         key={sent.sentAt}
         sent={sent}
+        send={() => sendCode(sent)}
         onSent={(next) => {
           onSent(next);
           resetField('code');

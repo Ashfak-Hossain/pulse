@@ -18,7 +18,7 @@ Starts with the web shell (S40). Owners: **M2** (identity, money, admin, operato
 | PWA           | Serwist (service worker), web manifest, Web Push                                                     | Installable; push on iPhone after "Add to Home Screen"    |
 | Grade report  | `pdfjs-dist` in a Web Worker                                                                         | The file never leaves the device (rule 9)                 |
 | Dates         | `date-fns` + `date-fns-tz` (campus timezone)                                                         |                                                           |
-| QR            | `qrcode` (boarding pass), `@zxing/browser` (operator scan)                                           |                                                           |
+| QR            | `qrcode.react` (authenticator setup, boarding pass), `@zxing/browser` (operator scan)                |                                                           |
 | Tests         | Vitest for risky logic in `lib/`; each screen checked in a browser                                   |                                                           |
 
 ## 2. How the browser reaches the API

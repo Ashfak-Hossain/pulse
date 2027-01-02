@@ -1,12 +1,13 @@
-import type {
-  CampusLookupResult,
-  CodePurpose,
-  OtpRequestAccepted,
-  RegisterBody,
-  ResetPasswordBody,
-  SignedInOrChallenge,
-  SignInBody,
-  SignInCodeBody,
+import {
+  isAdminRole,
+  type CampusLookupResult,
+  type CodePurpose,
+  type OtpRequestAccepted,
+  type RegisterBody,
+  type ResetPasswordBody,
+  type SignedInOrChallenge,
+  type SignInBody,
+  type SignInCodeBody,
 } from '@pulse/contracts';
 import { useMutation } from '@tanstack/react-query';
 import { toast } from 'sonner';
@@ -22,12 +23,10 @@ export class UnknownCampusError extends Error {
 }
 
 export type CodeRequest = { email: string; purpose: CodePurpose };
-export type SentCode = CodeRequest & {
-  requestId: string;
-  campusName: string;
-  minutes: number;
-  sentAt: number;
-};
+/** What the page keeps about a code that we emailed. */
+export type EmailedCode = { email: string; requestId: string; minutes: number; sentAt: number };
+/** One for register or reset, with what it takes to send it again. */
+export type SentCode = EmailedCode & CodeRequest & { campusName: string };
 
 export function useSendCode() {
   return useMutation({ mutationFn: sendCode });
@@ -38,34 +37,32 @@ export function lookUpCampus(email: string): Promise<CampusLookupResult> {
   return api<CampusLookupResult>('POST', '/campuses/lookup', { email });
 }
 
-async function sendCode({ email, purpose }: CodeRequest): Promise<SentCode> {
+export async function sendCode({ email, purpose }: CodeRequest): Promise<SentCode> {
   // The code request answers "accepted" for any address, so ask first: otherwise someone who typed
   // their private email waits for a code that never comes
   const { campus } = await lookUpCampus(email);
   if (!campus) throw new UnknownCampusError();
 
-  const { expiresInSec, requestId } = await api<OtpRequestAccepted>('POST', '/auth/otp/request', {
-    email,
-    purpose,
-  });
-  return {
-    email,
-    purpose,
-    requestId,
-    campusName: campus.name,
-    minutes: Math.round(expiresInSec / 60),
-    sentAt: Date.now(),
-  };
+  const accepted = await api<OtpRequestAccepted>('POST', '/auth/otp/request', { email, purpose });
+  return { ...emailedCode(email, accepted), purpose, campusName: campus.name };
+}
+
+export function emailedCode(
+  email: string,
+  { expiresInSec, requestId }: OtpRequestAccepted,
+): EmailedCode {
+  return { email, requestId, minutes: Math.round(expiresInSec / 60), sentAt: Date.now() };
 }
 
 export const useSignIn = () => useStartSession<SignInBody>('/auth/sign-in');
-export const useSignInCode = () => useStartSession<SignInCodeBody>('/auth/sign-in/authenticator');
+export const useSignInCode = () =>
+  useStartSession<SignInCodeBody>('/auth/sign-in/authenticator', { withCode: true });
 export const useRegister = () => useStartSession<RegisterBody>('/auth/register');
 export const useResetPassword = () => useStartSession<ResetPasswordBody>('/auth/password/reset');
 
 // Registering always signs the person in. For an account with an authenticator app, sign-in and reset
 // answer a challenge instead, and the form shows the second step
-function useStartSession<Body>(path: string) {
+function useStartSession<Body>(path: string, { withCode = false } = {}) {
   return useMutation({
     // Forgets the password and the challenge as soon as the form is gone, not 5 minutes later
     gcTime: 0,
@@ -74,7 +71,9 @@ function useStartSession<Body>(path: string) {
     onSuccess: (answer) => {
       if ('challenge' in answer) return;
       tellOtherTabs();
-      loadPage(nextPath(window.location.search));
+      // Signed in without a code, so this admin has no authenticator app yet. Admin pages need one
+      const needsApp = !withCode && isAdminRole(answer.user.role);
+      loadPage(needsApp ? '/settings/authenticator' : nextPath(window.location.search));
     },
   });
 }

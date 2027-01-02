@@ -1,16 +1,15 @@
 'use client';
 
 import { zodResolver } from '@hookform/resolvers/zod';
-import { passwordLimits, signInBodySchema } from '@pulse/contracts';
+import { signInBodySchema } from '@pulse/contracts';
 import { Button } from '@pulse/ui/button';
-import { Field, FieldError, FieldLabel } from '@pulse/ui/field';
-import { PasswordInput } from '@pulse/ui/password-input';
-import { useId, useState } from 'react';
-import { useForm, type FieldError as PasswordError } from 'react-hook-form';
+import { useState } from 'react';
+import { useForm } from 'react-hook-form';
 import { AuthLink } from './auth-link';
 import { EmailField, emailMessage } from './email-field';
 import { signInMessage } from './messages';
 import { useSignIn } from './mutations';
+import { PasswordField } from './password-field';
 import { SecondStep } from './second-step';
 import { useEmailFromOtherPages } from './typed-email';
 
@@ -43,13 +42,11 @@ type PasswordStepProps = {
 
 function PasswordStep({ challengeExpired, onChallenge }: PasswordStepProps) {
   const signIn = useSignIn();
-  const passwordId = useId();
   const { register, handleSubmit, setError, setFocus, setValue, formState } = useForm({
     resolver: zodResolver(signInBodySchema),
     defaultValues: { email: '', password: '' },
   });
   const { errors } = formState;
-  const passwordProblem = passwordMessage(errors.password);
   // Stays busy after a success too, until the next page has loaded
   const busy = signIn.isPending || signIn.isSuccess;
   useEmailFromOtherPages((email) => {
@@ -87,20 +84,11 @@ function PasswordStep({ challengeExpired, onChallenge }: PasswordStepProps) {
         )}
       </div>
       <EmailField {...register('email')} problem={emailMessage(errors.email)} />
-      <Field>
-        <FieldLabel htmlFor={passwordId}>Password</FieldLabel>
-        <PasswordInput
-          {...register('password')}
-          id={passwordId}
-          autoComplete="current-password"
-          aria-invalid={Boolean(passwordProblem)}
-          aria-describedby={`${passwordId}-problem`}
-        />
-        <FieldError id={`${passwordId}-problem`}>{passwordProblem}</FieldError>
+      <PasswordField {...register('password')} error={errors.password}>
         <Button asChild variant="ghost" size="inline" className="-ml-2 self-start">
           <AuthLink href="/forgot-password">Forgot password?</AuthLink>
         </Button>
-      </Field>
+      </PasswordField>
       <Button type="submit" aria-disabled={busy}>
         {busy ? 'Signing in…' : 'Sign in'}
       </Button>
@@ -112,11 +100,4 @@ function PasswordStep({ challengeExpired, onChallenge }: PasswordStepProps) {
       </p>
     </form>
   );
-}
-
-function passwordMessage(error: PasswordError | undefined): string | undefined {
-  if (!error) return undefined;
-  if (error.type === 'api') return error.message;
-  if (error.type === 'too_big') return `Passwords have at most ${passwordLimits.max} characters.`;
-  return 'Enter your password.';
 }
