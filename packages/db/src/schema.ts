@@ -446,7 +446,7 @@ export const emailOtp = pgTable(
     email: text('email').notNull(),
     codeHash: text('code_hash').notNull(),
     // What the code may be used for: a register code must not change anyone's password
-    purpose: text('purpose', { enum: ['register', 'reset'] }).notNull(),
+    purpose: text('purpose', { enum: ['register', 'reset', 'authenticator'] }).notNull(),
     attempts: smallint('attempts').notNull().default(0),
     expiresAt: timestamp('expires_at', { withTimezone: true }).notNull(),
     consumedAt: timestamp('consumed_at', { withTimezone: true }),
@@ -466,7 +466,10 @@ export const emailOtp = pgTable(
     // A hex HMAC-SHA-256 is exactly 64 hex characters, so a plain code or IP never fits
     check('email_otp_code_hash_hex', sql`${table.codeHash} ~ '^[0-9a-f]{64}$'`),
     check('email_otp_ip_hash_hex', sql`${table.ipHash} ~ '^[0-9a-f]{64}$'`),
-    check('email_otp_purpose_valid', sql`${table.purpose} in ('register', 'reset')`),
+    check(
+      'email_otp_purpose_valid',
+      sql`${table.purpose} in ('register', 'reset', 'authenticator')`,
+    ),
     // 5 = the most wrong tries per code; OtpService must use the same limit
     check('email_otp_attempts_range', sql`${table.attempts} between 0 and 5`),
     // A code lives at most 15 minutes, whatever the API asks for

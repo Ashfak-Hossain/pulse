@@ -1,0 +1,27 @@
+$kind: http-example
+request:
+  url: "{{baseUrl}}/auth/authenticator/setup"
+  method: POST
+  headers:
+    Accept: application/json
+    Content-Type: application/json
+    Origin: http://localhost:3000
+  body:
+    type: json
+    content: |-
+      {"password": "<your password>", "emailCode": {"requestId": "5d2c8e41-7b3a-4f0e-9c6d-1a2b3c4d5e6f", "code": "492039"}}
+response:
+  statusCode: 200
+  statusText: OK
+  headers:
+    content-type: application/json; charset=utf-8
+  body:
+    type: json
+    content: |-
+      {
+        "setupToken": "<sealed token>",
+        "secret": "JBSWY3DPEHPK3PXPJBSWY3DPEHPK3PXP",
+        "uri": "otpauth://totp/Pulse:postman-mi0k2x7a%40student.aiub.edu?issuer=Pulse&secret=JBSWY3DPEHPK3PXPJBSWY3DPEHPK3PXP&algorithm=SHA1&digits=6&period=30",
+        "expiresInSec": 600
+      }
+order: 1000

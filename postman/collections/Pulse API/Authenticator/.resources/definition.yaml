@@ -1,0 +1,27 @@
+$kind: collection
+description: 'The second step after the password: an authenticator app. Sign in with the Auth folder first, then run this folder in order. Email code and Read email code get the code that the first setup needs from the account''s mailbox (Mailpit, http://127.0.0.1:8025). Set up answers the secret that an app would get from the QR code, and the scripts here compute the codes from it, as the app does. Turn on shows 10 recovery codes and signs every other device out. Then the folder signs in again in two steps, replaces the recovery codes and turns the authenticator off. Admins must have one: for them Turn off answers 409 and it stays on, which opens the /admin/* routes. Next time, an admin runs Sign in from the Auth folder and then only Sign in with code from here. That works as long as the environment keeps authenticatorSecret; if it is lost: pnpm authenticator:reset --email <address> --campus <slug>. Limits per user: 5 wrong codes from the app per 15 min and 30 a day, and 5 wrong recovery codes per 15 min; 10 wrong passwords per 15 min on one device; 5 emailed codes an hour.'
+scripts:
+  - type: http:beforeRequest
+    code: |-
+      // What the authenticator app does (RFC 6238): HMAC-SHA1 of the 30-second step, cut to 6 digits
+      const CryptoJS = require('crypto-js');
+      const secret = pm.environment.get('authenticatorSecret');
+      if (secret) {
+        const bits = [...secret]
+          .map((char) => 'ABCDEFGHIJKLMNOPQRSTUVWXYZ234567'.indexOf(char).toString(2).padStart(5, '0'))
+          .join('');
+        const key = bits.match(/.{4}/g).map((four) => parseInt(four, 2).toString(16)).join('');
+        const codeAt = (step) => {
+          const counter = CryptoJS.enc.Hex.parse(step.toString(16).padStart(16, '0'));
+          const hash = CryptoJS.HmacSHA1(counter, CryptoJS.enc.Hex.parse(key)).toString();
+          const from = parseInt(hash.slice(-1), 16) * 2;
+          const number = parseInt(hash.slice(from, from + 8), 16) & 0x7fffffff;
+          return String(number % 1000000).padStart(6, '0');
+        };
+        const step = Math.floor(Date.now() / 30000);
+        pm.environment.set('appCode', codeAt(step));
+        // A code works once. The API also takes the next one, so no need to wait 30 seconds
+        pm.environment.set('nextAppCode', codeAt(step + 1));
+      }
+    language: text/javascript
+order: 6500

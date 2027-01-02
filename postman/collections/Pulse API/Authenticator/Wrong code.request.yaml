@@ -1,0 +1,23 @@
+$kind: http-request
+name: Wrong code
+description: "A wrong code, a code used before and a used recovery code get the same 400. The challenge stays usable. This one is a recovery code that nobody has."
+url: "{{baseUrl}}/auth/sign-in/authenticator"
+method: POST
+headers:
+  Accept: application/json
+  Content-Type: application/json
+  Origin: "{{appOrigin}}"
+body:
+  type: json
+  content: |-
+    {"challenge": "{{challenge}}", "code": "aaaa-aaaa-aaaa"}
+scripts:
+  - type: afterResponse
+    code: |-
+      pm.test('status is 400 (429: wait Retry-After seconds)', () => pm.response.to.have.status(400));
+      pm.test('says the code is wrong, not the password', () =>
+        pm.expect(pm.response.json().code).to.equal('WRONG_CODE'),
+      );
+    language: text/javascript
+examples: .resources/Wrong code.resources/examples
+order: 5000

@@ -1,6 +1,6 @@
 $kind: http-request
 name: Sign in
-description: "Starts a session for the requests below and in the other folders. Signs in the student that the Auth password folder made, or signInEmail with signInPassword when they are set (an admin)."
+description: "Starts a session for the requests below and in the other folders. Signs in the student that the Auth password folder made, or signInEmail with signInPassword when they are set (an admin). An account with an authenticator app gets a challenge instead of cookies: run Sign in with code from the Authenticator folder next."
 url: "{{baseUrl}}/auth/sign-in"
 method: POST
 headers:
@@ -22,17 +22,25 @@ scripts:
   - type: afterResponse
     code: |-
       pm.test('status is 200 (400: run the Auth password folder first)', () => pm.response.to.have.status(200));
-      pm.test('answers the user and nothing else', () => {
-        const body = pm.response.json();
-        pm.expect(Object.keys(body)).to.eql(['user']);
-        pm.expect(Object.keys(body.user).sort()).to.eql(['campusId', 'email', 'id', 'role', 'status']);
-        pm.expect(body.user.email).to.equal(pm.environment.get('sessionEmail'));
-      });
-      pm.test('sets both session cookies, hidden from page scripts', () => {
-        const setCookie = pm.response.headers.filter((h) => h.key.toLowerCase() === 'set-cookie').map((h) => h.value);
-        pm.expect(setCookie.some((c) => /^pulse_at=[^;]+;/.test(c) && c.includes('HttpOnly'))).to.equal(true);
-        pm.expect(setCookie.some((c) => /^pulse_rt=[^;]+;/.test(c) && c.includes('HttpOnly'))).to.equal(true);
-      });
+      if (pm.response.code === 200 && 'challenge' in pm.response.json()) {
+        pm.test('has an authenticator: run Sign in with code from the Authenticator folder next', () => {
+          const body = pm.response.json();
+          pm.expect(Object.keys(body).sort()).to.eql(['challenge', 'expiresInSec']);
+          pm.environment.set('challenge', body.challenge);
+        });
+      } else {
+        pm.test('answers the user and nothing else', () => {
+          const body = pm.response.json();
+          pm.expect(Object.keys(body)).to.eql(['user']);
+          pm.expect(Object.keys(body.user).sort()).to.eql(['campusId', 'email', 'id', 'role', 'status']);
+          pm.expect(body.user.email).to.equal(pm.environment.get('sessionEmail'));
+        });
+        pm.test('sets both session cookies, hidden from page scripts', () => {
+          const setCookie = pm.response.headers.filter((h) => h.key.toLowerCase() === 'set-cookie').map((h) => h.value);
+          pm.expect(setCookie.some((c) => /^pulse_at=[^;]+;/.test(c) && c.includes('HttpOnly'))).to.equal(true);
+          pm.expect(setCookie.some((c) => /^pulse_rt=[^;]+;/.test(c) && c.includes('HttpOnly'))).to.equal(true);
+        });
+      }
     language: text/javascript
 examples: .resources/Sign in.resources/examples
 order: 1000

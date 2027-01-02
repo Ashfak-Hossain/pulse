@@ -1,0 +1,35 @@
+$kind: http-example
+request:
+  url: "{{baseUrl}}/auth/authenticator/recovery-codes"
+  method: POST
+  headers:
+    Accept: application/json
+    Content-Type: application/json
+    Origin: http://localhost:3000
+  body:
+    type: json
+    content: |-
+      {"password": "<your password>", "code": "k7mq-2xhp-9fwa"}
+response:
+  statusCode: 200
+  statusText: OK
+  headers:
+    content-type: application/json; charset=utf-8
+  body:
+    type: json
+    content: |-
+      {
+        "recoveryCodes": [
+          "f7wy-6mrs-5kcv",
+          "x3dn-2zje-8bqt",
+          "m5uk-9cga-4phr",
+          "r8sb-7wte-6vfy",
+          "c6pz-4hqn-3jxd",
+          "t2fr-5gyw-8mka",
+          "h9xe-3vbd-7ncu",
+          "w4ja-6pkm-2qzs",
+          "b3nd-8rtc-5yge",
+          "k7mq-2xhp-9fwa"
+        ]
+      }
+order: 1000

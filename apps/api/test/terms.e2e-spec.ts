@@ -21,7 +21,12 @@ import { AppModule } from '../src/app.module.js';
 import { OTP_MAILER } from '../src/auth/otp-mailer.js';
 import { RateLimiter } from '../src/auth/rate-limiter.js';
 import { DATABASE } from '../src/db/db.module.js';
-import { noLimits, recordingMailer, signIn as signInOverHttp } from './support/sign-in.js';
+import {
+  noLimits,
+  recordingMailer,
+  signIn as signInOverHttp,
+  turnOnAuthenticator,
+} from './support/sign-in.js';
 
 const run = randomUUID().slice(0, 8);
 const origin = process.env.APP_ORIGIN ?? '';
@@ -67,14 +72,13 @@ describe('Creating and activating terms over HTTP', () => {
     return { userId, cookie: access };
   }
 
-  // The role is read from the database on every request, so the existing cookie becomes an admin's
   async function signInAdmin(email: string): Promise<string> {
-    const signedIn = await signIn(email);
+    const signedIn = await signInOverHttp(app, mailer, origin, email);
     await owner
       .update(appUser)
       .set({ role: 'campus_admin' })
       .where(eq(appUser.id, signedIn.userId));
-    return signedIn.cookie;
+    return (await turnOnAuthenticator(app, mailer, origin, signedIn)).access;
   }
 
   beforeAll(async () => {

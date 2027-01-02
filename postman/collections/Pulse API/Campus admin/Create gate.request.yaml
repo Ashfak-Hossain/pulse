@@ -17,7 +17,7 @@ scripts:
     language: text/javascript
   - type: afterResponse
     code: |-
-      pm.test('status is 201 (403: make your user a campus_admin, see the folder)', () =>
+      pm.test('status is 201 (403: make your user a campus_admin, and run the Authenticator folder)', () =>
         pm.response.to.have.status(201),
       );
       pm.test('has exactly the contract fields, and no cell', () =>

@@ -5,7 +5,7 @@ import { hashSubject, type OtpKeys, sameHash } from './otp-code.js';
 export const BROWSER_COOKIE = 'pulse_browser';
 export const BROWSER_MARK_TTL_MS = 180 * 24 * 60 * 60 * 1000;
 
-/** Who sends a request that needs no session: what the limits count, and what a session stores. */
+/** Who sends a request: what the limits count, and what a session stores. */
 export type Caller = {
   ip: string;
   userAgent: string | undefined;

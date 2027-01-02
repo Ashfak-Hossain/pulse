@@ -36,6 +36,8 @@ import { cookieValue, recordingMailer, requestCode } from './support/sign-in.js'
 
 const origin = process.env.APP_ORIGIN ?? '';
 const run = randomUUID().slice(0, 8);
+// Names this file's API in pg_stat_activity: other files use the same database at the same time
+const appName = `password-auth-${run}`;
 const domain = `password-${run}.test`;
 const PASSWORD = 'tea-boat-lamp-river';
 const NEW_PASSWORD = 'moon-desk-fern-cloud';
@@ -135,7 +137,7 @@ describe('Email and password over HTTP', () => {
     vi.waitFor(
       async () => {
         const waiting = await owner.execute(
-          sql`select 1 from pg_stat_activity where wait_event_type = 'Lock' and query like ${`%${text}%`}`,
+          sql`select 1 from pg_stat_activity where wait_event_type = 'Lock' and application_name = ${appName} and query like ${`%${text}%`}`,
         );
         expect(waiting.rows).toHaveLength(count);
       },
@@ -166,7 +168,7 @@ describe('Email and password over HTTP', () => {
 
     const moduleRef = await Test.createTestingModule({ imports: [AppModule] })
       .overrideProvider(DATABASE)
-      .useFactory({ factory: () => createDb(inject('appUrl')) })
+      .useFactory({ factory: () => createDb(`${inject('appUrl')}?application_name=${appName}`) })
       .overrideProvider(RateLimiter)
       .useFactory({ factory: () => new RateLimiter(redisUrl) })
       .overrideProvider(OTP_MAILER)

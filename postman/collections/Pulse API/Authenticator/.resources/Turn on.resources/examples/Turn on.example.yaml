@@ -1,0 +1,35 @@
+$kind: http-example
+request:
+  url: "{{baseUrl}}/auth/authenticator"
+  method: POST
+  headers:
+    Accept: application/json
+    Content-Type: application/json
+    Origin: http://localhost:3000
+  body:
+    type: json
+    content: |-
+      {"setupToken": "<from Set up>", "code": "492039"}
+response:
+  statusCode: 200
+  statusText: OK
+  headers:
+    content-type: application/json; charset=utf-8
+  body:
+    type: json
+    content: |-
+      {
+        "recoveryCodes": [
+          "k7mq-2xhp-9fwa",
+          "b3nd-8rtc-5yge",
+          "w4ja-6pkm-2qzs",
+          "h9xe-3vbd-7ncu",
+          "t2fr-5gyw-8mka",
+          "c6pz-4hqn-3jxd",
+          "r8sb-7wte-6vfy",
+          "m5uk-9cga-4phr",
+          "x3dn-2zje-8bqt",
+          "f7wy-6mrs-5kcv"
+        ]
+      }
+order: 1000

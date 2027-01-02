@@ -12,6 +12,7 @@ import {
   sql,
   type Database,
 } from '@pulse/db';
+import { TOTP } from 'otpauth';
 import { inject, vi } from 'vitest';
 import { emailsWithSubject, latestTextTo } from './support/mailpit.js';
 import { freePort, runCli, startApp, type LogLine, type RunningApp } from './support/processes.js';
@@ -20,9 +21,10 @@ import { freePort, runCli, startApp, type LogLine, type RunningApp } from './sup
 const appOrigin = 'http://localhost:5173';
 
 // The whole backbone with the real programs: the admin:grant CLI makes a platform admin, who
-// signs in and calls POST /admin/campuses on the built API → outbox → relay → Kafka → notifier →
-// RabbitMQ → mailer → Mailpit. Then two crashes are replayed by putting the database back the way
-// the crash would have left it, and the email still goes out once. The cases run in order and
+// signs in, turns an authenticator on and calls POST /admin/campuses on the built API → outbox →
+// relay → Kafka → notifier → RabbitMQ → mailer → Mailpit. Then two crashes are replayed by putting
+// the database back the way the crash would have left it, and the email still goes out once. Last,
+// the admin loses the phone and authenticator:reset lets them back in. The cases run in order and
 // share one campus.
 
 const opsMailTo = 'ops@pulse.test';
@@ -37,6 +39,7 @@ const homeCampus = {
   timezone: 'Asia/Dhaka',
 };
 const adminEmail = `admin@flow-home-${run}.pulse.test`;
+const password = 'tea-boat-lamp-river';
 const newCampus = {
   name: `Flow ${run}`,
   slug: `flow-${run}`,
@@ -54,6 +57,8 @@ let apiUrl: string;
 let campusId: string;
 let eventId: string;
 let jobId: unknown;
+// The admin's access cookie, once the authenticator is on
+let adminCookie: string;
 
 const hasMessage =
   (message: string) =>
@@ -99,36 +104,62 @@ beforeAll(async () => {
   ]);
 });
 
+function post(path: string, body: object, cookie = ''): Promise<Response> {
+  return fetch(`${apiUrl}${path}`, {
+    method: 'POST',
+    headers: { cookie, 'content-type': 'application/json', origin: appOrigin },
+    body: JSON.stringify(body),
+  });
+}
+
+function accessCookie(response: Response): string {
+  const line = response.headers.getSetCookie().find((c) => c.startsWith('pulse_at='));
+  return line?.split(';')[0] ?? '';
+}
+
+// The API answers after the mail server took the email, so it is already there
+async function emailedCode(email: string): Promise<string> {
+  return /^\d{6}$/m.exec((await latestTextTo(email)) ?? '')?.[0] ?? '';
+}
+
 /**
  * Sets the admin's first password over HTTP with the code from the email in Mailpit, as an appointed
  * admin does, and returns the access cookie.
  */
 async function signIn(email: string): Promise<string> {
   const from = api.lines.length;
-  const post = (path: string, body: object) =>
-    fetch(`${apiUrl}${path}`, {
-      method: 'POST',
-      headers: { 'content-type': 'application/json', origin: appOrigin },
-      body: JSON.stringify(body),
-    });
   const accepted = await post('/auth/otp/request', { email, purpose: 'reset' });
   expect(accepted.status).toBe(202);
   const { requestId } = (await accepted.json()) as { requestId: string };
-  // The API answers after the mail server took the email, so it is already there
-  const code = /^\d{6}$/m.exec((await latestTextTo(email)) ?? '')?.[0] ?? '';
+  const code = await emailedCode(email);
   // With a mail server set, neither the code nor the address may reach the log
   expect(code).toMatch(/^\d{6}$/);
   const logged = api.lines.slice(from).map((line) => line.text);
   expect(logged.filter((text) => text.includes(email) || text.includes(code))).toEqual([]);
-  const reset = await post('/auth/password/reset', {
-    email,
-    requestId,
-    code,
-    password: 'tea-boat-lamp-river',
-  });
+  const reset = await post('/auth/password/reset', { email, requestId, code, password });
   expect(reset.status).toBe(200);
-  const cookie = reset.headers.getSetCookie().find((c) => c.startsWith('pulse_at='));
-  return cookie?.split(';')[0] ?? '';
+  return accessCookie(reset);
+}
+
+/** Turns an authenticator on, with the code an app would show, and returns the new access cookie. */
+async function turnOnAuthenticator(cookie: string): Promise<string> {
+  const emailed = await post('/auth/authenticator/email-code', {}, cookie);
+  expect(emailed.status).toBe(202);
+  const { requestId } = (await emailed.json()) as { requestId: string };
+  const emailCode = { requestId, code: await emailedCode(adminEmail) };
+  const setup = await post('/auth/authenticator/setup', { password, emailCode }, cookie);
+  expect(setup.status).toBe(200);
+  const { setupToken, secret } = (await setup.json()) as { setupToken: string; secret: string };
+  const code = new TOTP({ secret }).generate();
+  const on = await post('/auth/authenticator', { setupToken, code }, cookie);
+  expect(on.status).toBe(200);
+  return accessCookie(on);
+}
+
+async function expectAuthenticatorRequired(cookie: string): Promise<void> {
+  const refused = await post('/admin/campuses', newCampus, cookie);
+  expect(refused.status).toBe(403);
+  expect(await refused.json()).toMatchObject({ code: 'AUTHENTICATOR_REQUIRED' });
 }
 
 afterAll(async () => {
@@ -198,6 +229,14 @@ describe('a new campus, from the API to one email', () => {
       },
     ]);
 
+    const events = await owner
+      .select({ id: outboxEvent.id })
+      .from(outboxEvent)
+      .where(
+        and(eq(outboxEvent.aggregateId, admin?.id ?? ''), eq(outboxEvent.type, 'ProfileChanged')),
+      );
+    expect(events).toHaveLength(1);
+
     expect((await grant(`missing-${run}`)).code).toBe(1);
     const offDomain = await runCli(
       'api',
@@ -206,20 +245,17 @@ describe('a new campus, from the API to one email', () => {
       env,
     );
     expect(offDomain.code).toBe(1);
-    expect((await runCli('api', 'admin-grant', [], env)).code).toBe(2);
+    // Without --email, Node's own error message would repeat the address
+    const bare = await runCli('api', 'admin-grant', [adminEmail], env);
+    expect(bare.code).toBe(2);
+    expect(bare.stderr).not.toContain(adminEmail);
   });
 
   it('sends exactly one email for a campus created through the API', async () => {
     const cookie = await signIn(adminEmail);
-    const response = await fetch(`${apiUrl}/admin/campuses`, {
-      method: 'POST',
-      headers: {
-        cookie,
-        'content-type': 'application/json',
-        origin: appOrigin,
-      },
-      body: JSON.stringify(newCampus),
-    });
+    await expectAuthenticatorRequired(cookie);
+    adminCookie = await turnOnAuthenticator(cookie);
+    const response = await post('/admin/campuses', newCampus, adminCookie);
     expect(response.status).toBe(201);
     campusId = ((await response.json()) as { id: string }).id;
 
@@ -262,6 +298,44 @@ describe('a new campus, from the API to one email', () => {
     );
     expect(dropped).toMatchObject({ jobId, result: 'duplicate' });
     await expectHandledOnce();
+  });
+
+  it('lets an admin who lost phone and recovery codes back in with the CLI', async () => {
+    const env = { MIGRATION_DATABASE_URL: inject('ownerUrl') };
+    const reset = (email: string) =>
+      runCli('api', 'authenticator-reset', ['--email', email, '--campus', homeCampus.slug], env);
+
+    // With the authenticator on, the password alone opens nothing
+    const asked = await post('/auth/sign-in', { email: adminEmail, password });
+    expect(await asked.json()).toHaveProperty('challenge');
+    expect(accessCookie(asked)).toBe('');
+
+    const first = await reset(adminEmail);
+    expect(first).toMatchObject({ code: 0, stderr: '' });
+    expect(first.stdout).not.toContain(adminEmail);
+    expect((await reset(adminEmail)).code).toBe(0);
+
+    // Signed out everywhere, the password is enough again, and admin routes are closed again
+    expect((await fetch(`${apiUrl}/me`, { headers: { cookie: adminCookie } })).status).toBe(401);
+    const signedIn = await post('/auth/sign-in', { email: adminEmail, password });
+    expect(signedIn.status).toBe(200);
+    await expectAuthenticatorRequired(accessCookie(signedIn));
+
+    // One reset on record, although it ran twice
+    const audit = await owner
+      .select({ actorId: auditLog.actorId, entityId: auditLog.entityId, meta: auditLog.metadata })
+      .from(auditLog)
+      .innerJoin(appUser, eq(appUser.id, auditLog.entityId))
+      .where(and(eq(appUser.email, adminEmail), eq(auditLog.action, 'authenticator.reset')));
+    expect(audit).toHaveLength(1);
+    expect(audit[0]?.actorId).toBe(audit[0]?.entityId);
+    expect(audit[0]?.meta).toEqual({ source: 'cli' });
+
+    const unknown = `nobody@flow-home-${run}.pulse.test`;
+    const missing = await reset(unknown);
+    expect(missing.code).toBe(1);
+    expect(missing.stderr).not.toContain(unknown);
+    expect((await runCli('api', 'authenticator-reset', [], env)).code).toBe(2);
   });
 
   it('stops both programs cleanly on SIGTERM', async () => {

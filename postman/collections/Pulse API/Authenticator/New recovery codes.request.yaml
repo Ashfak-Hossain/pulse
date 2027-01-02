@@ -1,0 +1,26 @@
+$kind: http-request
+name: New recovery codes
+description: "Ten new recovery codes; the old ones stop working. Needs the password and a code. This request pays with a recovery code, which works wherever a code from the app does. 409 AUTHENTICATOR_OFF when none is on."
+url: "{{baseUrl}}/auth/authenticator/recovery-codes"
+method: POST
+headers:
+  Accept: application/json
+  Content-Type: application/json
+  Origin: "{{appOrigin}}"
+body:
+  type: json
+  content: |-
+    {"password": "{{sessionPassword}}", "code": "{{recoveryCode}}"}
+scripts:
+  - type: afterResponse
+    code: |-
+      pm.test('status is 200', () => pm.response.to.have.status(200));
+      pm.test('shows 10 new ones', () => {
+        const { recoveryCodes } = pm.response.json();
+        pm.expect(recoveryCodes).to.have.lengthOf(10);
+        pm.expect(recoveryCodes).to.not.include(pm.environment.get('recoveryCode'));
+        pm.environment.set('recoveryCode', recoveryCodes[0]);
+      });
+    language: text/javascript
+examples: .resources/New recovery codes.resources/examples
+order: 7000

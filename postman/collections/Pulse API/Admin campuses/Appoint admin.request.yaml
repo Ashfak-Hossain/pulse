@@ -16,7 +16,7 @@ scripts:
     language: text/javascript
   - type: afterResponse
     code: |-
-      pm.test('status is 200 (403: make your user a platform admin, see the folder)', () =>
+      pm.test('status is 200 (403: make your user a platform admin, and run the Authenticator folder)', () =>
         pm.response.to.have.status(200),
       );
       pm.test('has exactly the contract fields', () =>

@@ -1,0 +1,26 @@
+$kind: http-request
+name: Turn off
+description: "Back to the password alone. Needs the password and a code. Admins must keep theirs: 409 AUTHENTICATOR_REQUIRED."
+url: "{{baseUrl}}/auth/authenticator/turn-off"
+method: POST
+headers:
+  Accept: application/json
+  Content-Type: application/json
+  Origin: "{{appOrigin}}"
+body:
+  type: json
+  content: |-
+    {"password": "{{sessionPassword}}", "code": "{{recoveryCode}}"}
+scripts:
+  - type: afterResponse
+    code: |-
+      if (pm.response.code === 409) {
+        pm.test('an admin must keep the authenticator', () =>
+          pm.expect(pm.response.json().code).to.equal('AUTHENTICATOR_REQUIRED'),
+        );
+      } else {
+        pm.test('status is 204 (409 for an admin)', () => pm.response.to.have.status(204));
+      }
+    language: text/javascript
+examples: .resources/Turn off.resources/examples
+order: 8000

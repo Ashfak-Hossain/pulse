@@ -232,6 +232,13 @@
       "when": 1798886668610,
       "tag": "0032_user-authenticator-privileges",
       "breakpoints": true
+    },
+    {
+      "idx": 33,
+      "version": "7",
+      "when": 1798891540106,
+      "tag": "0033_authenticator-email-code",
+      "breakpoints": true
     }
   ]
 }
