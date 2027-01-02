@@ -41,4 +41,9 @@ describe('sealToken and openToken', () => {
     expect(openToken(key, 'setup', token, schema, later(600))).toBeUndefined();
     expect(openToken(key, 'challenge', token, schema, now)).toBeUndefined();
   });
+
+  it('does not open a token whose content has another shape, as after a deploy', () => {
+    const token = sealToken(key, 'setup', { user: 'ana' }, 600, now);
+    expect(openToken(key, 'setup', token, schema, now)).toBeUndefined();
+  });
 });

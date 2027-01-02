@@ -10,7 +10,8 @@ const VERSION = 'v1.';
 
 /**
  * Encrypts a text for one place. The same context must be given to open it, so a sealed text
- * copied to another user's row, or used for another purpose, does not open.
+ * copied to another user's row, or used for another purpose, does not open. That only holds when
+ * the context names the user, like `secret:<userId>`.
  */
 export function seal(key: Buffer, context: string, text: string): string {
   const nonce = randomBytes(NONCE_BYTES);
@@ -50,7 +51,10 @@ export function sealToken(
   return seal(key, `token:${purpose}`, JSON.stringify({ endsAt, content }));
 }
 
-/** What sealToken was given, or undefined for a token that is over or not ours. */
+/**
+ * What sealToken was given, or undefined for a token that is over or not ours, or whose content no
+ * longer fits the schema: one sealed just before a deploy that changed it.
+ */
 export function openToken<Content>(
   key: Buffer,
   purpose: string,
@@ -61,5 +65,5 @@ export function openToken<Content>(
   const text = unseal(key, `token:${purpose}`, token);
   if (text === undefined) return undefined;
   const { endsAt, content } = JSON.parse(text) as { endsAt: number; content: unknown };
-  return now.getTime() < endsAt ? schema.parse(content) : undefined;
+  return now.getTime() < endsAt ? schema.safeParse(content).data : undefined;
 }
