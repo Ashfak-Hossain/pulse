@@ -3,7 +3,7 @@ import { fileURLToPath } from 'node:url';
 import { parseArgs } from 'node:util';
 import { HttpException } from '@nestjs/common';
 import { signInEmailSchema } from '@pulse/contracts';
-import { campus, createDb, eq, type Database } from '@pulse/db';
+import { campus, createDb, DrizzleQueryError, eq, type Database } from '@pulse/db';
 
 /** The account a command is about. */
 export type Target = { email: string; campusId: string; campusSlug: string };
@@ -11,8 +11,8 @@ export type Target = { email: string; campusId: string; campusSlug: string };
 /**
  * Runs `pnpm <command> --email <address> --campus <slug>` and prints what `work` returns. It connects
  * as the table owner (MIGRATION_DATABASE_URL), so only someone with access to the server can run it.
- * Exits with 2 for a wrong call and 1 when the work fails. The address is never printed: output
- * ends up in CI logs.
+ * Exits with 2 for a wrong call and 1 when the work fails. It never prints the address, but pnpm
+ * repeats the whole command line before it starts: do not run this where the output is kept, as in CI.
  */
 export async function runOwnerCli(
   command: string,
@@ -22,14 +22,11 @@ export async function runOwnerCli(
   const rootEnvFile = fileURLToPath(new URL('../../../../.env', import.meta.url));
   if (existsSync(rootEnvFile)) process.loadEnvFile(rootEnvFile);
 
-  const { values } = parseArgs({
-    options: { email: { type: 'string' }, campus: { type: 'string' } },
-    strict: true,
-  });
-  const email = signInEmailSchema.safeParse(values.email);
+  const values = readArguments();
+  const email = signInEmailSchema.safeParse(values?.email);
   const url = process.env.MIGRATION_DATABASE_URL;
 
-  if (!email.success || !values.campus) {
+  if (!email.success || !values?.campus) {
     console.error(`Usage: pnpm ${command} --email <campus address> --campus <campus slug>`);
     process.exit(2);
   }
@@ -56,6 +53,19 @@ export async function runOwnerCli(
   }
 }
 
+// Undefined for an unknown argument. parseArgs throws then, and its message repeats the argument:
+// for someone who forgot --email, the address
+function readArguments(): { email?: string; campus?: string } | undefined {
+  try {
+    return parseArgs({
+      options: { email: { type: 'string' }, campus: { type: 'string' } },
+      strict: true,
+    }).values;
+  } catch {
+    return undefined;
+  }
+}
+
 // A refusal of ours (wrong domain, suspended account) has a fixed message. A database error's
 // message from Drizzle lists the query's parameters, the address among them, so only the
 // PostgreSQL code is printed
@@ -66,5 +76,6 @@ function describe(error: unknown): string {
   if (typeof cause === 'object' && cause !== null && 'code' in cause) {
     return `Database error ${String(cause.code)}`;
   }
+  if (error instanceof DrizzleQueryError) return 'Database error';
   return error.message;
 }

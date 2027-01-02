@@ -12,8 +12,8 @@ import { runOwnerCli } from './common/owner-cli.js';
 // Running it twice changes nothing
 await runOwnerCli('authenticator:reset', (db, { email, campusId, campusSlug }) =>
   withCampus(db, campusId, async (tx) => {
-    // The lock order of AuthenticatorService: app_user, user_authenticator, auth_session. Shared,
-    // because a sign-in that holds the authenticator row needs this row too, for its new session
+    // The lock order of AuthenticatorService, without user_password, which this does not touch.
+    // FOR SHARE for the reason given there
     const [user] = await tx
       .select({ id: appUser.id })
       .from(appUser)
