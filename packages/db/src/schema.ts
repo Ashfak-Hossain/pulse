@@ -541,7 +541,8 @@ export const userAuthenticator = pgTable(
       columns: [table.userId, table.campusId],
       foreignColumns: [appUser.id, appUser.campusId],
     }).onDelete('cascade'),
-    // What seal() writes for a 32-character secret. A plain secret never fits
+    // What seal() writes for a 32-character secret: 12 nonce + 16 tag + 32 secret bytes are 80
+    // base64url characters. A plain secret never fits
     check(
       'user_authenticator_secret_sealed',
       sql`${table.secretSealed} ~ '^v1[.][A-Za-z0-9_-]{80}$'`,

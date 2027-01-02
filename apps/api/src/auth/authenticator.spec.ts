@@ -54,9 +54,9 @@ describe('makeSecret and authenticatorUri', () => {
     expect(secret).toMatch(/^[A-Z2-7]{32}$/);
     expect(makeSecret()).not.toBe(secret);
 
-    const uri = new URL(authenticatorUri(secret, 'nusrat@student.aiub.edu'));
+    const uri = new URL(authenticatorUri(secret, 'nusrat@aiub.test'));
     expect(uri.protocol + uri.host).toBe('otpauth:totp');
-    expect(decodeURIComponent(uri.pathname)).toBe('/Pulse:nusrat@student.aiub.edu');
+    expect(decodeURIComponent(uri.pathname)).toBe('/Pulse:nusrat@aiub.test');
     // Apps assume these values, and some ignore the URI when they differ
     expect(Object.fromEntries(uri.searchParams)).toEqual({
       issuer: 'Pulse',

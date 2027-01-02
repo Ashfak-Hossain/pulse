@@ -17,9 +17,9 @@ const RECOVERY_ALPHABET = '0123456789abcdefghjkmnpqrstvwxyz';
 /** Two keys from one AUTHENTICATOR_KEY: one to seal secrets and tokens, one to hash recovery codes. */
 export type AuthenticatorKeys = { readonly sealKey: Buffer; readonly recoveryKey: Buffer };
 
-export function deriveAuthenticatorKeys(secret: string): AuthenticatorKeys {
+export function deriveAuthenticatorKeys(authenticatorKey: string): AuthenticatorKeys {
   const derive = (label: string) =>
-    Buffer.from(hkdfSync('sha256', secret, '', `pulse-authenticator:${label}`, 32));
+    Buffer.from(hkdfSync('sha256', authenticatorKey, '', `pulse-authenticator:${label}`, 32));
   return { sealKey: derive('seal'), recoveryKey: derive('recovery') };
 }
 
@@ -36,7 +36,7 @@ export function authenticatorUri(secret: string, email: string): string {
 /**
  * The 30-second step a code belongs to, or undefined for a wrong one. Save the step and pass it as
  * lastUsedStep next time: a code that was used, or an older one, is then wrong too, so someone who
- * watched it being typed cannot use it.
+ * watched it being typed cannot use it. Pass 0 when no code was used yet.
  */
 export function checkAppCode(
   secret: string,
@@ -69,7 +69,12 @@ export function makeRecoveryCodes(): string[] {
 }
 
 /** The stored form. The user is part of it, so a hash copied to another row matches nothing. */
-export function hashRecoveryCode(key: Buffer, userId: string, code: string): string {
-  const typed = code.toLowerCase().replace(/[\s-]/g, '').replace(/o/g, '0').replace(/[il]/g, '1');
-  return createHmac('sha256', key).update(`${userId}:${typed}`).digest('hex');
+export function hashRecoveryCode(recoveryKey: Buffer, userId: string, code: string): string {
+  // The alphabet has no o, i or l, so whoever types one misread a 0 or a 1
+  const normalized = code
+    .toLowerCase()
+    .replace(/[\s-]/g, '')
+    .replace(/o/g, '0')
+    .replace(/[il]/g, '1');
+  return createHmac('sha256', recoveryKey).update(`${userId}:${normalized}`).digest('hex');
 }

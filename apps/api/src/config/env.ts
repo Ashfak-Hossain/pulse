@@ -19,8 +19,9 @@ const envSchema = z
     OTP_PEPPER: secret,
     // Signs every access token. Whoever has it can sign in as anyone; changing it signs everyone out
     JWT_SECRET: secret,
-    // Encrypts every authenticator secret. Changing or losing it breaks them all: everyone who uses
-    // an authenticator app is locked out, so keep a copy outside the server
+    // Encrypts every authenticator secret and keys the recovery code hashes. Changing or losing it
+    // breaks both: everyone who uses an authenticator app is locked out, so keep a copy outside the
+    // server
     AUTHENTICATOR_KEY: secret,
     // The web app's origin; every request that changes something must carry it (OriginGuard)
     APP_ORIGIN: z
