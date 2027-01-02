@@ -61,9 +61,8 @@ export const useSignIn = () => useStartSession<SignInBody>('/auth/sign-in');
 export const useRegister = () => useStartSession<RegisterBody>('/auth/register');
 export const useResetPassword = () => useStartSession<ResetPasswordBody>('/auth/password/reset');
 
-// All three answer with the session cookies, so the person is signed in afterwards. Not yet for an
-// account with an authenticator app: there sign-in and reset answer a challenge, which the next
-// slice of the web app handles (S81)
+// Registering always signs the person in. For an account with an authenticator app, sign-in and
+// reset answer a challenge instead. That is not handled here yet: the page loads without a session
 function useStartSession<Body>(path: string) {
   return useMutation({
     // Forgets the password as soon as the form is gone, not 5 minutes later

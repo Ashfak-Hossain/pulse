@@ -1,7 +1,10 @@
 import { Logger } from '@nestjs/common';
 import type { CodePurpose } from '@pulse/contracts';
 
-/** What an emailed code is for. One for an authenticator needs a session to ask for. */
+/**
+ * Every purpose of an emailed code. 'authenticator' is not in CodePurpose, because the public
+ * POST /auth/otp/request accepts those.
+ */
 export type EmailedCodePurpose = CodePurpose | 'authenticator';
 
 /** Sends a 6-digit code: by email (SmtpOtpMailer), or to the log when no mail server is set. */

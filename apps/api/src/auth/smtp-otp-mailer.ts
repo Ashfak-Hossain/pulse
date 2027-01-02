@@ -14,19 +14,19 @@ export const OTP_SMTP: SmtpSettings = {
   pool: true,
 };
 
-const IGNORE = 'If it was not you, ignore this email.';
+const IF_NOT_YOU_IGNORE = 'If it was not you, ignore this email.';
 
 // No code in the subject: a locked phone shows it to anyone nearby
 const TEXTS = {
   register: {
     subject: 'Confirm your email for Pulse',
     reason: 'Someone asked to create a Pulse account with this email address.',
-    notYou: IGNORE,
+    notYou: IF_NOT_YOU_IGNORE,
   },
   reset: {
     subject: 'Reset your Pulse password',
     reason: 'Someone asked for a new password for your Pulse account.',
-    notYou: IGNORE,
+    notYou: IF_NOT_YOU_IGNORE,
   },
   // Only someone who is signed in can ask for this one, so here "ignore it" would be wrong
   authenticator: {
@@ -70,7 +70,7 @@ export class SmtpOtpMailer implements OtpMailer, OnApplicationShutdown {
         'but there is no Pulse account for it.',
         '',
         'If it was you, create an account, or try the address you signed up with.',
-        'If it was not you, ignore this email.',
+        IF_NOT_YOU_IGNORE,
         '',
       ].join('\n'),
     });

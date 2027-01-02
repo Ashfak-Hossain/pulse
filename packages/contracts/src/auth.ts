@@ -26,7 +26,10 @@ export const userRoleSchema = z.enum([
 ]);
 export const userStatusSchema = z.enum(['pending_profile', 'active', 'suspended', 'deleted']);
 
-/** What someone without a session can ask an emailed code for. One for the other never works. */
+/**
+ * What someone without a session can ask an emailed code for. A register code never works for a
+ * reset, or the other way round.
+ */
 export const codePurposeSchema = z.enum(['register', 'reset']);
 export type CodePurpose = z.infer<typeof codePurposeSchema>;
 

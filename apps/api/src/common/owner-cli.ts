@@ -42,7 +42,7 @@ export async function runOwnerCli(
       .from(campus)
       .where(eq(campus.slug, values.campus))
       .limit(1);
-    if (!row) throw new Error(`No campus with the slug ${values.campus}`);
+    if (!row) throw new Error('No campus with this slug');
 
     console.log(await work(db, { email: email.data, campusId: row.id, campusSlug: values.campus }));
   } catch (error) {
@@ -68,7 +68,7 @@ function readArguments(): { email?: string; campus?: string } | undefined {
 
 // A refusal of ours (wrong domain, suspended account) has a fixed message. A database error's
 // message from Drizzle lists the query's parameters, the address among them, so only the
-// PostgreSQL code is printed
+// PostgreSQL code is printed, or just "Database error" when there is none
 function describe(error: unknown): string {
   if (!(error instanceof Error)) return String(error);
   if (error instanceof HttpException) return error.message;
