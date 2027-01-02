@@ -5,15 +5,43 @@ import { passwordLimits, signInBodySchema } from '@pulse/contracts';
 import { Button } from '@pulse/ui/button';
 import { Field, FieldError, FieldLabel } from '@pulse/ui/field';
 import { PasswordInput } from '@pulse/ui/password-input';
-import { useId } from 'react';
+import { useId, useState } from 'react';
 import { useForm, type FieldError as PasswordError } from 'react-hook-form';
 import { AuthLink } from './auth-link';
 import { EmailField, emailMessage } from './email-field';
 import { signInMessage } from './messages';
 import { useSignIn } from './mutations';
+import { SecondStep } from './second-step';
 import { useEmailFromOtherPages } from './typed-email';
 
+type Step = { name: 'password'; challengeExpired?: boolean } | { name: 'code'; challenge: string };
+
+/** Email and password, then a code for an account with an authenticator app. */
 export function SignIn() {
+  const [step, setStep] = useState<Step>({ name: 'password' });
+  if (step.name === 'code') {
+    return (
+      <SecondStep
+        challenge={step.challenge}
+        onBack={() => setStep({ name: 'password' })}
+        onExpired={() => setStep({ name: 'password', challengeExpired: true })}
+      />
+    );
+  }
+  return (
+    <PasswordStep
+      challengeExpired={step.challengeExpired}
+      onChallenge={(challenge) => setStep({ name: 'code', challenge })}
+    />
+  );
+}
+
+type PasswordStepProps = {
+  challengeExpired: boolean | undefined;
+  onChallenge: (challenge: string) => void;
+};
+
+function PasswordStep({ challengeExpired, onChallenge }: PasswordStepProps) {
   const signIn = useSignIn();
   const passwordId = useId();
   const { register, handleSubmit, setError, setFocus, setValue, formState } = useForm({
@@ -32,6 +60,9 @@ export function SignIn() {
   const submit = handleSubmit((form) => {
     if (busy) return;
     signIn.mutate(form, {
+      onSuccess: (answer) => {
+        if ('challenge' in answer) onChallenge(answer.challenge);
+      },
       onError: (error) => {
         setError('password', { type: 'api', message: signInMessage(error) });
         setFocus('password', { shouldSelect: true });
@@ -47,7 +78,14 @@ export function SignIn() {
       noValidate
       className="flex flex-col gap-6"
     >
-      <h1 className="text-4xl text-balance">Sign in to Pulse</h1>
+      <div className="flex flex-col gap-2.5">
+        <h1 className="text-4xl text-balance">Sign in to Pulse</h1>
+        {challengeExpired && (
+          <p role="alert" className="text-lg/6.5 text-muted-foreground">
+            That took too long. Enter your password again.
+          </p>
+        )}
+      </div>
       <EmailField {...register('email')} problem={emailMessage(errors.email)} />
       <Field>
         <FieldLabel htmlFor={passwordId}>Password</FieldLabel>

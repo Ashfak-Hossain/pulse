@@ -4,8 +4,9 @@ import type {
   OtpRequestAccepted,
   RegisterBody,
   ResetPasswordBody,
-  SignedInResult,
+  SignedInOrChallenge,
   SignInBody,
+  SignInCodeBody,
 } from '@pulse/contracts';
 import { useMutation } from '@tanstack/react-query';
 import { toast } from 'sonner';
@@ -58,18 +59,20 @@ async function sendCode({ email, purpose }: CodeRequest): Promise<SentCode> {
 }
 
 export const useSignIn = () => useStartSession<SignInBody>('/auth/sign-in');
+export const useSignInCode = () => useStartSession<SignInCodeBody>('/auth/sign-in/authenticator');
 export const useRegister = () => useStartSession<RegisterBody>('/auth/register');
 export const useResetPassword = () => useStartSession<ResetPasswordBody>('/auth/password/reset');
 
-// Registering always signs the person in. For an account with an authenticator app, sign-in and
-// reset answer a challenge instead. That is not handled here yet: the page loads without a session
+// Registering always signs the person in. For an account with an authenticator app, sign-in and reset
+// answer a challenge instead, and the form shows the second step
 function useStartSession<Body>(path: string) {
   return useMutation({
-    // Forgets the password as soon as the form is gone, not 5 minutes later
+    // Forgets the password and the challenge as soon as the form is gone, not 5 minutes later
     gcTime: 0,
-    mutationFn: (body: Body) => api<SignedInResult>('POST', path, body),
+    mutationFn: (body: Body) => api<SignedInOrChallenge>('POST', path, body),
     // Here, not in the form: the cookies are set, so it must run even if the form has gone
-    onSuccess: () => {
+    onSuccess: (answer) => {
+      if ('challenge' in answer) return;
       tellOtherTabs();
       loadPage(nextPath(window.location.search));
     },

@@ -12,5 +12,7 @@ export function errorMessage(error: unknown): string {
 
 function wait(seconds = 60): string {
   if (seconds <= 60) return 'a minute';
-  return `${Math.ceil(seconds / 60)} minutes`;
+  // Not from 60 minutes on: 61 would read as 2 hours
+  if (seconds <= 90 * 60) return `${Math.ceil(seconds / 60)} minutes`;
+  return `${Math.ceil(seconds / 3600)} hours`;
 }

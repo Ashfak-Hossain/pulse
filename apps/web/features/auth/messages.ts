@@ -32,3 +32,17 @@ export function signInMessage(error: unknown): string {
   if (isApiError(error, 'INVALID_CREDENTIALS')) return 'Wrong email or password.';
   return errorMessage(error);
 }
+
+export function authenticatorCodeMessage(error: unknown, code: string): string {
+  const fromApp = /^\d{6}$/.test(code);
+  if (isApiError(error, 'WRONG_CODE')) {
+    return fromApp
+      ? 'That code is wrong or already used. Try the next one your app shows.'
+      : 'That recovery code is wrong or already used.';
+  }
+  // Recovery codes are counted apart, so they still work when the app's tries are used up
+  if (fromApp && error instanceof ApiRequestError && error.status === 429) {
+    return `${errorMessage(error)} Or use a recovery code.`;
+  }
+  return errorMessage(error);
+}
