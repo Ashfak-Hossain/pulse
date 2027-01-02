@@ -19,24 +19,34 @@ export interface GroupRoute {
   readonly savedMetres: number;
 }
 
-// Can these riders share one vehicle?
+// Can these riders share one vehicle? Returns the route they would take, or null if they can't.
 //
 // Every rule has to hold. The cheap checks run first; the detour check runs last because it plans
 // the route, which means trying every stop order.
 // Cost: O(g²) for the checks plus O(g!) for the route, with at most 6 riders.
-export function isFeasible(members: readonly TripRequest[], ctx: MatchContext): boolean {
+export function feasibleRoute(
+  members: readonly TripRequest[],
+  ctx: MatchContext,
+): GroupRoute | null {
   // No vehicle seats more than bestOrder can plan for
-  if (members.length === 0 || members.length > MAX_STOPS) return false;
+  if (members.length === 0 || members.length > MAX_STOPS) return null;
 
-  return (
+  const rulesHold =
     eachRequestAndRiderOnce(members) &&
     allSameDirection(members) &&
     sharedModeHasSeats(members, ctx.params.modeSeats) &&
     windowsOverlapEnough(members, ctx.params.minOverlapMs) &&
     genderPreferencesMet(members) &&
-    nobodyBlocked(members, ctx.isBlocked) &&
-    detoursWithinLimits(members, ctx)
-  );
+    nobodyBlocked(members, ctx.isBlocked);
+  if (!rulesHold) return null;
+
+  const route = groupRoute(members, ctx);
+  return detoursWithinLimits(members, route) ? route : null;
+}
+
+// The same check as `feasibleRoute`, when only yes or no matters. Same cost.
+export function isFeasible(members: readonly TripRequest[], ctx: MatchContext): boolean {
+  return feasibleRoute(members, ctx) !== null;
 }
 
 // Plans the shortest route for a group and works out what each rider gets from it.
@@ -146,17 +156,17 @@ function nobodyBlocked(
 // Nobody may ride further than their own limit allows. With a 30% limit and a 10 km solo trip,
 // the shared ride can be at most 13 km. A rider whose home is in the gate cell rides 0 m alone,
 // so they allow no extra distance at all.
-function detoursWithinLimits(members: readonly TripRequest[], ctx: MatchContext): boolean {
+function detoursWithinLimits(members: readonly TripRequest[], route: GroupRoute): boolean {
   const limitPctById = new Map(members.map((m) => [m.id, m.maxDetourPct]));
 
-  return groupRoute(members, ctx).stops.every((stop) => {
+  return route.stops.every((stop) => {
     const limitPct = limitPctById.get(stop.requestId) ?? 0;
     // Whole numbers on both sides, so there is no rounding at the limit
     return stop.rideMetres * 100 <= stop.soloMetres * (100 + limitPct);
   });
 }
 
-function byId(a: TripRequest, b: TripRequest): number {
+export function byId(a: TripRequest, b: TripRequest): number {
   if (a.id === b.id) return 0;
   return a.id < b.id ? -1 : 1;
 }
