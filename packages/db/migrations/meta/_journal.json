@@ -218,6 +218,20 @@
       "when": 1798136132631,
       "tag": "0030_end-code-sign-in",
       "breakpoints": true
+    },
+    {
+      "idx": 31,
+      "version": "7",
+      "when": 1798886668128,
+      "tag": "0031_user-authenticator",
+      "breakpoints": true
+    },
+    {
+      "idx": 32,
+      "version": "7",
+      "when": 1798886668610,
+      "tag": "0032_user-authenticator-privileges",
+      "breakpoints": true
     }
   ]
 }

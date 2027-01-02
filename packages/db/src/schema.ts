@@ -519,6 +519,47 @@ export const userPassword = pgTable(
   ],
 );
 
+// The authenticator app of users who turned one on: no row means none
+export const userAuthenticator = pgTable(
+  'user_authenticator',
+  {
+    userId: uuid('user_id').primaryKey(),
+    campusId: uuid('campus_id')
+      .notNull()
+      .references(() => campus.id),
+    // Encrypted, not hashed: the API needs the secret itself to compute a code
+    secretSealed: text('secret_sealed').notNull(),
+    // The 30-second step of the last code used. Only a later one is accepted, so a code works once
+    lastUsedStep: integer('last_used_step').notNull(),
+    // Only the unused ones: using a code removes its hash
+    recoveryCodeHashes: text('recovery_code_hashes').array().notNull(),
+    turnedOnAt: timestamp('turned_on_at', { withTimezone: true }).notNull().defaultNow(),
+  },
+  (table) => [
+    foreignKey({
+      name: 'user_authenticator_user_campus_fk',
+      columns: [table.userId, table.campusId],
+      foreignColumns: [appUser.id, appUser.campusId],
+    }).onDelete('cascade'),
+    // What seal() writes for a 32-character secret. A plain secret never fits
+    check(
+      'user_authenticator_secret_sealed',
+      sql`${table.secretSealed} ~ '^v1[.][A-Za-z0-9_-]{80}$'`,
+    ),
+    check(
+      'user_authenticator_recovery_hashes_hex',
+      sql`array_to_string(${table.recoveryCodeHashes}, '') ~ '^([0-9a-f]{64}){0,10}$'`,
+    ),
+    // Grants (0032) leave user_id and campus_id fixed
+    pgPolicy('user_authenticator_campus', {
+      for: 'all',
+      to: pulseApp,
+      using: sql`${table.campusId} = ${currentCampusId}`,
+      withCheck: sql`${table.campusId} = ${currentCampusId}`,
+    }),
+  ],
+);
+
 // One row per refresh token. Reusing an old (rotated) token revokes its whole family.
 export const authSession = pgTable(
   'auth_session',
@@ -545,8 +586,11 @@ export const authSession = pgTable(
         'deleted',
         'role_changed',
         'password_reset',
+        'authenticator_changed',
       ],
     }),
+    // Signed in with an authenticator code too; a refresh copies it. Admin routes need it
+    secondFactor: boolean('second_factor').notNull().default(false),
     userAgent: text('user_agent'),
     ipHash: text('ip_hash').notNull(),
     createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
@@ -571,7 +615,7 @@ export const authSession = pgTable(
     check('auth_session_user_agent_length', sql`char_length(${table.userAgent}) <= 200`),
     check(
       'auth_session_revoke_reason_valid',
-      sql`${table.revokeReason} in ('sign_out', 'sign_out_all', 'reuse_detected', 'suspended', 'deleted', 'role_changed', 'password_reset')`,
+      sql`${table.revokeReason} in ('sign_out', 'sign_out_all', 'reuse_detected', 'suspended', 'deleted', 'role_changed', 'password_reset', 'authenticator_changed')`,
     ),
     check(
       'auth_session_revoked_with_reason',
