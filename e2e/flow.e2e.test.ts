@@ -87,6 +87,7 @@ beforeAll(async () => {
     REDIS_URL: inject('redisUrl'),
     OTP_PEPPER: 'flow-e2e-otp-pepper-not-a-secret-0123456789ab',
     JWT_SECRET: 'flow-e2e-jwt-secret-not-a-secret-0123456789ab',
+    AUTHENTICATOR_KEY: 'flow-e2e-authenticator-key-not-a-secret-012345',
     APP_ORIGIN: appOrigin,
     SMTP_URL: inject('smtpUrl'),
     MAIL_FROM: 'noreply@pulse.test',
