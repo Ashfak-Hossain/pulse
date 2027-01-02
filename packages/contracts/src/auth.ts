@@ -92,9 +92,76 @@ export const signInBodySchema = z.strictObject({
 });
 export type SignInBody = z.infer<typeof signInBodySchema>;
 
-/** Response of register, sign-in and password reset. The session itself is in cookies. */
+/** Response once someone is signed in. The session itself is in cookies. */
 export const signedInResultSchema = z.strictObject({ user: authUserSchema });
 export type SignedInResult = z.infer<typeof signedInResultSchema>;
+
+// Opaque: only the API can read or make one
+const sealedTokenSchema = z.string().min(1).max(1000);
+
+/** The password was right, but this account also needs a code. No cookies yet. */
+export const authenticatorChallengeSchema = z.strictObject({
+  challenge: sealedTokenSchema,
+  expiresInSec: z.int().positive(),
+});
+export type AuthenticatorChallenge = z.infer<typeof authenticatorChallengeSchema>;
+
+/** Response of sign-in and password reset. */
+export const signInResultSchema = z.union([signedInResultSchema, authenticatorChallengeSchema]);
+export type SignInResult = z.infer<typeof signInResultSchema>;
+
+// Text, like the emailed code: a number would drop leading zeros
+const appCodeSchema = z.string().regex(/^\d{6}$/);
+// As printed (k7mq-2xhp-9fwa), or typed without the dashes, with spaces or in capitals
+const recoveryCodeSchema = z.string().regex(/^[0-9a-z]{4}[ -]?[0-9a-z]{4}[ -]?[0-9a-z]{4}$/i);
+// One field for both: someone without their phone types a recovery code in the same place
+const secondStepCodeSchema = z.union([appCodeSchema, recoveryCodeSchema]);
+
+/** Body of POST /auth/sign-in/authenticator. */
+export const signInCodeBodySchema = z.strictObject({
+  challenge: sealedTokenSchema,
+  code: secondStepCodeSchema,
+});
+export type SignInCodeBody = z.infer<typeof signInCodeBodySchema>;
+
+/** Response of GET /auth/authenticator. required: this account's role must use one. */
+export const authenticatorStatusSchema = z.strictObject({
+  on: z.boolean(),
+  required: z.boolean(),
+  recoveryCodesLeft: z.int().min(0),
+});
+export type AuthenticatorStatus = z.infer<typeof authenticatorStatusSchema>;
+
+/** Body of the calls that change an authenticator: a session alone is not enough for them. */
+export const authenticatorProofBodySchema = z.strictObject({
+  password: signInBodySchema.shape.password,
+  code: secondStepCodeSchema,
+});
+export type AuthenticatorProofBody = z.infer<typeof authenticatorProofBodySchema>;
+
+/** Body of POST /auth/authenticator/setup. The code is needed when one is already on. */
+export const authenticatorSetupBodySchema = authenticatorProofBodySchema.partial({ code: true });
+export type AuthenticatorSetupBody = z.infer<typeof authenticatorSetupBodySchema>;
+
+/** Response of POST /auth/authenticator/setup. uri is what the QR code holds. */
+export const authenticatorSetupSchema = z.strictObject({
+  setupToken: sealedTokenSchema,
+  secret: z.string(),
+  uri: z.string(),
+  expiresInSec: z.int().positive(),
+});
+export type AuthenticatorSetup = z.infer<typeof authenticatorSetupSchema>;
+
+/** Body of POST /auth/authenticator: the first code, which proves that the app has the secret. */
+export const turnOnAuthenticatorBodySchema = z.strictObject({
+  setupToken: sealedTokenSchema,
+  code: appCodeSchema,
+});
+export type TurnOnAuthenticatorBody = z.infer<typeof turnOnAuthenticatorBodySchema>;
+
+/** New recovery codes. This response is the only time anyone sees them. */
+export const recoveryCodesSchema = z.strictObject({ recoveryCodes: z.array(recoveryCodeSchema) });
+export type RecoveryCodes = z.infer<typeof recoveryCodesSchema>;
 
 /**
  * One signed-in device. id stays the same across refreshes (it is the session family).

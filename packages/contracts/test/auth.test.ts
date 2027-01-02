@@ -5,6 +5,7 @@ import {
   registerBodySchema,
   resetPasswordBodySchema,
   signedInResultSchema,
+  signInCodeBodySchema,
   signInBodySchema,
 } from '../src/index.js';
 
@@ -96,6 +97,19 @@ describe('signInBodySchema', () => {
     expect(signIn('x'.repeat(129))).toBe(false);
     expect(signIn('')).toBe(false);
   });
+});
+
+describe('the code of the second step', () => {
+  const accepts = (code: string) =>
+    signInCodeBodySchema.safeParse({ challenge: 'v1.x', code }).success;
+
+  it.each(['012345', 'k7mq-2xhp-9fwa', 'K7MQ 2XHP 9FWA', 'k7mq2xhp9fwa'])('accepts %s', (code) =>
+    expect(accepts(code)).toBe(true),
+  );
+  it.each(['', '12345', '1234567', 'k7mq-2xhp', 'k7mq--2xhp-9fwa', '１２３４５６'])(
+    'rejects %o',
+    (code) => expect(accepts(code)).toBe(false),
+  );
 });
 
 describe('responses', () => {
