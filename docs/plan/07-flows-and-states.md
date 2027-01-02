@@ -73,7 +73,7 @@ sequenceDiagram
   rect rgba(128, 128, 128, 0.15)
     Note over A,DB: one transaction
     A->>DB: lock password and authenticator
-    Note over A: same password still?<br/>code right and unused?
+    Note over A: same password still?<br/>code right and unused?<br/>if not: 400, no session
     A->>DB: mark the code as used
     A->>DB: new session, second factor
   end
@@ -83,6 +83,9 @@ sequenceDiagram
 The challenge is encrypted and holds a fingerprint of the password hash, so it stops working when the
 password changes. An admin without an authenticator can sign in, but every admin route answers 403
 until they set one up.
+
+The first setup asks for the password and a code from the account's mailbox. With the password alone, someone
+who stole it could add their own app, and the owner could not get back in even after a reset.
 
 **Forgot password**: a code to the email, then a new password. The web page sits between the user and
 the API, as above.

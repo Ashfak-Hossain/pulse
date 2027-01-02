@@ -9,7 +9,7 @@ request:
   body:
     type: json
     content: |-
-      {"password": "<your password>"}
+      {"password": "<your password>", "emailCode": {"requestId": "5d2c8e41-7b3a-4f0e-9c6d-1a2b3c4d5e6f", "code": "492039"}}
 response:
   statusCode: 200
   statusText: OK

@@ -230,18 +230,18 @@ Indexes: unique (email); (campus_id, role).
 
 ### 5.2 `email_otp`
 
-| Column      | Type          | Rules                                                  |
-| ----------- | ------------- | ------------------------------------------------------ |
-| id          | uuid PK       |                                                        |
-| campus_id   | uuid → campus | resolved from the email domain first                   |
-| email       | text          | **PII**, lowercase                                     |
-| purpose     | text          | `register \| reset`; a code works only for its purpose |
-| code_hash   | text          | HMAC-SHA256(code, `OTP_PEPPER`), never the code        |
-| attempts    | smallint      | default 0; locked at 5                                 |
-| expires_at  | timestamptz   | created + 10 min                                       |
-| consumed_at | timestamptz   | nullable                                               |
-| ip_hash     | text          | HMAC of the IP, for abuse review                       |
-| created_at  | timestamptz   |                                                        |
+| Column      | Type          | Rules                                                                   |
+| ----------- | ------------- | ----------------------------------------------------------------------- |
+| id          | uuid PK       |                                                                         |
+| campus_id   | uuid → campus | resolved from the email domain first                                    |
+| email       | text          | **PII**, lowercase                                                      |
+| purpose     | text          | `register \| reset \| authenticator`; a code works only for its purpose |
+| code_hash   | text          | HMAC-SHA256(code, `OTP_PEPPER`), never the code                         |
+| attempts    | smallint      | default 0; locked at 5                                                  |
+| expires_at  | timestamptz   | created + 10 min                                                        |
+| consumed_at | timestamptz   | nullable                                                                |
+| ip_hash     | text          | HMAC of the IP, for abuse review                                        |
+| created_at  | timestamptz   |                                                                         |
 
 Index: (campus_id, email, created_at desc). Retention: deleted after 24 h by `retention.purge`.
 
@@ -1418,19 +1418,19 @@ user ids), `v_week_schedule` (a user's meetings with calendar overrides applied)
 
 Redis holds only short-lived or rebuildable data. Losing Redis loses no truth.
 
-| Key                                                             | Type        | TTL            | Purpose                                                                                      |
-| --------------------------------------------------------------- | ----------- | -------------- | -------------------------------------------------------------------------------------------- |
-| `rl:{route}:{ipHash or userId}`                                 | counter     | window         | Rate limits (`@nestjs/throttler` Redis store)                                                |
-| `rl:otp-request-*:{hash}`                                       | counter     | 1 h            | Codes per email and per IP ([08](08-security-and-privacy.md) §1)                             |
-| `rl:sign-in-*:{hash}`, `rl:new-password-*:{hash}`               | counter     | 15 min or 1 h  | Password tries per email, per IP and per known browser ([08](08-security-and-privacy.md) §1) |
-| `rl:authenticator-code*:{userId}`, `rl:password-again:{userId}` | counter     | 15 min or 24 h | Authenticator codes, and the password asked again while signed in                            |
-| `loc:{tripId}:{userId}`                                         | hash        | 120 s          | Latest location (lat, lng, accuracy, ts)                                                     |
-| `loc:trail:{tripId}:{userId}`                                   | list (≤ 60) | trip end + 0   | Recent points for the monitor; deleted at trip end                                           |
-| `flags:{campusId}`                                              | hash        | 30 s           | Feature flag cache                                                                           |
-| `matcher:dirty`                                                 | set         | none           | Campuses with new requests since the last batch                                              |
-| `outlook:{campusId}:{dir}:{cell}`                               | string      | 60 s           | Cached wait-or-go outlook                                                                    |
-| `socket.io#…`                                                   | adapter     | n/a            | Socket.IO Redis adapter channels                                                             |
-| `notify:budget:{userId}:{date}`                                 | counter     | 36 h           | Normal/low notifications sent today                                                          |
+| Key                                                                                            | Type        | TTL            | Purpose                                                                                      |
+| ---------------------------------------------------------------------------------------------- | ----------- | -------------- | -------------------------------------------------------------------------------------------- |
+| `rl:{route}:{ipHash or userId}`                                                                | counter     | window         | Rate limits (`@nestjs/throttler` Redis store)                                                |
+| `rl:otp-request-*:{hash}`                                                                      | counter     | 1 h            | Codes per email and per IP ([08](08-security-and-privacy.md) §1)                             |
+| `rl:sign-in-*:{hash}`, `rl:new-password-*:{hash}`                                              | counter     | 15 min or 1 h  | Password tries per email, per IP and per known browser ([08](08-security-and-privacy.md) §1) |
+| `rl:authenticator-code*:{userId}`, `rl:recovery-code:{userId}`, `rl:password-again:{familyId}` | counter     | 15 min or 24 h | Authenticator codes, and the password asked again while signed in                            |
+| `loc:{tripId}:{userId}`                                                                        | hash        | 120 s          | Latest location (lat, lng, accuracy, ts)                                                     |
+| `loc:trail:{tripId}:{userId}`                                                                  | list (≤ 60) | trip end + 0   | Recent points for the monitor; deleted at trip end                                           |
+| `flags:{campusId}`                                                                             | hash        | 30 s           | Feature flag cache                                                                           |
+| `matcher:dirty`                                                                                | set         | none           | Campuses with new requests since the last batch                                              |
+| `outlook:{campusId}:{dir}:{cell}`                                                              | string      | 60 s           | Cached wait-or-go outlook                                                                    |
+| `socket.io#…`                                                                                  | adapter     | n/a            | Socket.IO Redis adapter channels                                                             |
+| `notify:budget:{userId}:{date}`                                                                | counter     | 36 h           | Normal/low notifications sent today                                                          |
 
 ## 16. Retention summary
 

@@ -28,6 +28,10 @@ values:
     value: ''
   - key: newPassword
     value: ''
+  - key: setupRequestId
+    value: ''
+  - key: setupEmailCode
+    value: ''
   - key: setupToken
     value: ''
   - key: authenticatorSecret

@@ -1,6 +1,6 @@
 $kind: http-request
 name: Set up
-description: "Needs the password again: a session alone is not enough. Answers the secret, also as the otpauth:// address that the QR code holds. Nothing is saved yet. If an authenticator is already on, the body also needs a code from it (\"code\"), and the old one keeps working until Turn on. 400 WRONG_PASSWORD or WRONG_CODE."
+description: "Needs the password again, because a session alone is not enough, and the first time also the code from the email: the password may be stolen. Answers the secret, also as the otpauth:// address that the QR code holds. Nothing is saved yet. If an authenticator is already on, the body needs a code from it (\"code\") instead of \"emailCode\", and the old one keeps working until Turn on. 400 WRONG_PASSWORD, WRONG_EMAIL_CODE or WRONG_CODE."
 url: "{{baseUrl}}/auth/authenticator/setup"
 method: POST
 headers:
@@ -10,11 +10,11 @@ headers:
 body:
   type: json
   content: |-
-    {"password": "{{sessionPassword}}"}
+    {"password": "{{sessionPassword}}", "emailCode": {"requestId": "{{setupRequestId}}", "code": "{{setupEmailCode}}"}}
 scripts:
   - type: afterResponse
     code: |-
-      pm.test('status is 200 (401: run Sign in from the Auth folder; 400 WRONG_CODE: one is already on, run Sign in with code instead)', () =>
+      pm.test('status is 200 (401: run Sign in from the Auth folder; 400 WRONG_EMAIL_CODE: run Email code and Read email code; WRONG_CODE: one is already on, run Sign in with code instead)', () =>
         pm.response.to.have.status(200),
       );
       pm.test('answers the secret, as text and as an address for the QR code', () => {

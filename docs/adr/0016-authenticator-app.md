@@ -17,6 +17,9 @@ RFC 6238). Campus and platform admins must use one; for everyone else it is a ch
 - **Admins without one can sign in, but every admin route answers 403** until they set it up. They
   need to be signed in to do that. The session remembers whether it was started with a code
   (`auth_session.second_factor`), and the guard reads that, not only whether an authenticator exists.
+- **The first setup needs the password and a code from the account's mailbox.** With a leaked password alone,
+  someone could add their own app, and then even a password reset would not let the owner back in. The
+  email also warns the owner. Replacing or turning it off needs a code from the app instead.
 - **A password reset asks for the code too.** Otherwise a stolen mailbox would be enough.
 - **The secret is encrypted, not hashed**, because the API needs it to compute the code: AES-256-GCM
   with `AUTHENTICATOR_KEY`, a key that is not in the database. The user id is bound in, so a secret copied
@@ -48,6 +51,7 @@ The codes are checked with the `otpauth` package.
 - Losing `AUTHENTICATOR_KEY` locks out everyone with an authenticator. It needs a copy outside the server.
 - A database leak alone gives no codes. Someone with the database and the key can compute them.
 - A fake page that passes a code on within a minute still gets in once. Only passkeys stop that.
-- Someone with the password of an admin who has not set one up yet could set up their own. An appointed
-  admin must set it up before the first admin action, which keeps that time short.
+- Someone who has both the password and the mailbox of an account without an authenticator can add their own.
+  Only `pnpm authenticator:reset` helps then, after the owner has the mailbox back.
 - Only someone with the right password can use up the tries for codes, so a stranger cannot lock a person out.
+  Recovery codes have their own limit, so they still work when the app's tries are used up.

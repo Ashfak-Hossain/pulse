@@ -1,0 +1,20 @@
+$kind: http-example
+request:
+  url: "{{baseUrl}}/auth/authenticator/email-code"
+  method: POST
+  headers:
+    Accept: application/json
+    Origin: http://localhost:3000
+response:
+  statusCode: 202
+  statusText: Accepted
+  headers:
+    content-type: application/json; charset=utf-8
+  body:
+    type: json
+    content: |-
+      {
+        "expiresInSec": 600,
+        "requestId": "5d2c8e41-7b3a-4f0e-9c6d-1a2b3c4d5e6f"
+      }
+order: 1000

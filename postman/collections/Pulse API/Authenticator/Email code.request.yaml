@@ -1,0 +1,23 @@
+$kind: http-request
+name: Email code
+description: "Emails the code that the first setup needs. It always goes to the address of the account, and the email warns the owner that someone who is signed in asked for it. Not needed when an authenticator is already on."
+url: "{{baseUrl}}/auth/authenticator/email-code"
+method: POST
+headers:
+  Accept: application/json
+  Origin: "{{appOrigin}}"
+scripts:
+  - type: afterResponse
+    code: |-
+      pm.test('status is 202 (401: run Sign in from the Auth folder; 429: wait Retry-After seconds)', () =>
+        pm.response.to.have.status(202),
+      );
+      pm.test('says how long the code lives and which request it belongs to', () => {
+        const body = pm.response.json();
+        pm.expect(Object.keys(body).sort()).to.eql(['expiresInSec', 'requestId']);
+        pm.expect(body.expiresInSec).to.equal(600);
+        pm.environment.set('setupRequestId', body.requestId);
+      });
+    language: text/javascript
+examples: .resources/Email code.resources/examples
+order: 500

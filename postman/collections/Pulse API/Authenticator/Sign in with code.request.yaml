@@ -1,6 +1,6 @@
 $kind: http-request
 name: Sign in with code
-description: "The second step: a code from the app, or a recovery code in the same field. Sets the session cookies. An admin runs this right after Sign in from the Auth folder. 400 CHALLENGE_EXPIRED after 5 minutes, or when the password or the authenticator changed meanwhile: start with the password again."
+description: "The second step: a code from the app, or a recovery code in the same field. Sets the session cookies. An admin runs this right after Sign in from the Auth folder. 400 CHALLENGE_EXPIRED after 5 minutes, or when the password changed or the authenticator was turned off meanwhile: start with the password again."
 url: "{{baseUrl}}/auth/sign-in/authenticator"
 method: POST
 headers:
