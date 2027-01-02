@@ -2,7 +2,8 @@
 
 import { cn } from '@pulse/ui/cn';
 import { Menu, MenuContent, MenuItem, MenuTrigger } from '@pulse/ui/menu';
-import { LogOut, UserRound } from 'lucide-react';
+import { LogOut, ShieldCheck, UserRound } from 'lucide-react';
+import Link from 'next/link';
 import { useState } from 'react';
 import { useSignOut } from '@/features/auth/mutations';
 
@@ -41,6 +42,13 @@ export function AccountMenu({ name, detail, initials, pictureOnly }: AccountMenu
         )}
       </MenuTrigger>
       <MenuContent align={pictureOnly ? 'end' : 'start'}>
+        {/* Only here until there is a settings page to link from */}
+        <MenuItem asChild>
+          <Link href="/settings/authenticator">
+            <ShieldCheck aria-hidden="true" />
+            Authenticator app
+          </Link>
+        </MenuItem>
         <MenuItem
           disabled={busy}
           onSelect={(event) => {

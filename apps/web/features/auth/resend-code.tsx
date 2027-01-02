@@ -1,25 +1,33 @@
 import { Button } from '@pulse/ui/button';
 import { FieldError } from '@pulse/ui/field';
+import { useMutation } from '@tanstack/react-query';
 import { useEffect, useState } from 'react';
 import { toast } from 'sonner';
 import { sendCodeMessage } from './messages';
-import { useSendCode, type SentCode } from './mutations';
+import type { EmailedCode } from './mutations';
 
 const RESEND_AFTER_MS = 60_000;
 
-type ResendCodeProps = {
-  sent: SentCode;
-  onSent: (sent: SentCode) => void;
-  onChangeEmail: () => void;
+type ResendCodeProps<Sent extends EmailedCode> = {
+  sent: Sent;
+  send: () => Promise<Sent>;
+  onSent: (sent: Sent) => void;
+  /** Left out when the code can only go to the account's own address. */
+  onChangeEmail?: () => void;
 };
 
-export function ResendCode({ sent, onSent, onChangeEmail }: ResendCodeProps) {
-  const sendCode = useSendCode();
+export function ResendCode<Sent extends EmailedCode>({
+  sent,
+  send,
+  onSent,
+  onChangeEmail,
+}: ResendCodeProps<Sent>) {
+  const sendCode = useMutation({ mutationFn: send });
   const secondsLeft = useSecondsUntil(sent.sentAt + RESEND_AFTER_MS);
 
   const resend = () => {
     if (sendCode.isPending) return;
-    sendCode.mutate(sent, {
+    sendCode.mutate(undefined, {
       onSuccess: (next) => {
         onSent(next);
         toast.success('We sent a new code.');
@@ -39,9 +47,11 @@ export function ResendCode({ sent, onSent, onChangeEmail }: ResendCodeProps) {
             {sendCode.isPending ? 'Sending…' : 'Send a new code'}
           </Button>
         )}
-        <Button variant="ghost" size="inline" onClick={onChangeEmail}>
-          Change email
-        </Button>
+        {onChangeEmail && (
+          <Button variant="ghost" size="inline" onClick={onChangeEmail}>
+            Change email
+          </Button>
+        )}
       </div>
       <FieldError>{sendCode.isError && sendCodeMessage(sendCode.error)}</FieldError>
     </div>

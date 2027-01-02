@@ -4,7 +4,7 @@ import { Button } from '@pulse/ui/button';
 import { Controller, useForm } from 'react-hook-form';
 import { CodeField, SentTo } from './code-field';
 import { isApiError, wrongCodeMessage } from './messages';
-import { useRegister, type SentCode } from './mutations';
+import { sendCode, useRegister, type SentCode } from './mutations';
 import { AccountOfPassword } from './new-password-field';
 import { ResendCode } from './resend-code';
 
@@ -105,6 +105,7 @@ export function RegisterCodeForm({
       <ResendCode
         key={sent.sentAt}
         sent={sent}
+        send={() => sendCode(sent)}
         onSent={(next) => {
           onSent(next);
           resetField('code');
