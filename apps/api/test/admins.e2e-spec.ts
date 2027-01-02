@@ -23,7 +23,14 @@ import { hashRefreshToken } from '../src/auth/auth-tokens.js';
 import { OTP_MAILER } from '../src/auth/otp-mailer.js';
 import { RateLimiter } from '../src/auth/rate-limiter.js';
 import { DATABASE } from '../src/db/db.module.js';
-import { cookieValue, type Device, noLimits, recordingMailer, signIn } from './support/sign-in.js';
+import {
+  cookieValue,
+  type Device,
+  noLimits,
+  recordingMailer,
+  signIn,
+  turnOnAuthenticator,
+} from './support/sign-in.js';
 
 const run = randomUUID().slice(0, 8);
 const origin = process.env.APP_ORIGIN ?? '';
@@ -58,11 +65,10 @@ describe('Appointing and revoking admins over HTTP', () => {
       .set('Origin', origin)
       .set('Cookie', cookie);
   const signInAs = (email: string) => signIn(app, mailer, origin, email);
-  // The role is read on every request, so the cookie signed in a moment ago carries it
   async function signInWithRole(role: 'campus_admin' | 'platform_admin', email: string) {
     const device = await signInAs(email);
     await owner.update(appUser).set({ role }).where(eq(appUser.id, device.userId));
-    return device;
+    return turnOnAuthenticator(app, origin, device);
   }
   const userRow = async (id: string) => {
     const [row] = await owner.select().from(appUser).where(eq(appUser.id, id));
@@ -170,7 +176,8 @@ describe('Appointing and revoking admins over HTTP', () => {
     // The pending account is theirs at first sign-in, already with the role
     const device = await signInAs(email);
     expect(device.userId).toBe(admin.id);
-    await http().get('/admin/terms').set('Cookie', device.access).expect(200);
+    const { access } = await turnOnAuthenticator(app, origin, device);
+    await http().get('/admin/terms').set('Cookie', access).expect(200);
   });
 
   it('promotes an existing student, ends their sessions, and changes nothing a second time', async () => {

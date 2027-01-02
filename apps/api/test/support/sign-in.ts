@@ -1,5 +1,12 @@
 import type { INestApplication } from '@nestjs/common';
-import { type CodePurpose, otpRequestAcceptedSchema, signedInResultSchema } from '@pulse/contracts';
+import {
+  authenticatorSetupSchema,
+  type CodePurpose,
+  otpRequestAcceptedSchema,
+  recoveryCodesSchema,
+  signedInResultSchema,
+} from '@pulse/contracts';
+import { TOTP } from 'otpauth';
 import request from 'supertest';
 import type { App } from 'supertest/types.js';
 import type { OtpMailer } from '../../src/auth/otp-mailer.js';
@@ -57,7 +64,8 @@ export async function requestCode(
   return { email, requestId, code: mailer.codeFor(email) };
 }
 
-const PASSWORD = 'tea-boat-lamp-river';
+/** The password of everyone who signs in with signIn(). */
+export const PASSWORD = 'tea-boat-lamp-river';
 
 /**
  * Signs in over HTTP. Someone new registers first, and an account without a password (an appointed
@@ -92,6 +100,41 @@ export async function signIn(
     access: cookieValue(setCookie, 'pulse_at'),
     refresh: cookieValue(setCookie, 'pulse_rt'),
     setCookie,
+  };
+}
+
+/**
+ * What the authenticator app shows. A code works once, so a test that needs a second one at once
+ * asks for the next step: the API accepts a phone clock that is one step ahead.
+ */
+export function appCode(secret: string, stepsAhead = 0): string {
+  return new TOTP({ secret }).generate({ timestamp: Date.now() + stepsAhead * 30_000 });
+}
+
+/** Turns an authenticator on over HTTP, as an admin must before any admin route. */
+export async function turnOnAuthenticator(
+  app: INestApplication<App>,
+  origin: string,
+  device: Device,
+): Promise<Device & { secret: string; recoveryCodes: string[] }> {
+  const post = (path: string, body: object) =>
+    request(app.getHttpServer())
+      .post(path)
+      .set({ Origin: origin, Cookie: device.access })
+      .send(body)
+      .expect(200);
+
+  const setup = await post('/auth/authenticator/setup', { password: PASSWORD });
+  const { setupToken, secret } = authenticatorSetupSchema.parse(setup.body);
+  const res = await post('/auth/authenticator', { setupToken, code: appCode(secret) });
+  const setCookie = [res.headers['set-cookie'] ?? []].flat();
+  return {
+    userId: device.userId,
+    access: cookieValue(setCookie, 'pulse_at'),
+    refresh: cookieValue(setCookie, 'pulse_rt'),
+    setCookie,
+    secret,
+    recoveryCodes: recoveryCodesSchema.parse(res.body).recoveryCodes,
   };
 }
 

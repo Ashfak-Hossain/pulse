@@ -32,10 +32,18 @@ import {
  * The user behind a request. familyId is the device, the id /auth/sessions uses; sessionId is
  * the current auth_session row and changes on every refresh.
  */
-export type SignedInUser = AuthUser & { sessionId: string; familyId: string };
+export type SignedInUser = AuthUser & {
+  sessionId: string;
+  familyId: string;
+  /** Signed in with an authenticator code as well as the password. */
+  secondFactor: boolean;
+};
 
 /** expiresAt is when the device's sign-in ends, so the refresh cookie can end with it. */
 export type SessionTokens = { accessToken: string; refreshToken: string; expiresAt: Date };
+
+/** The user for the response body, and the new session's tokens (they become cookies). */
+export type SignedIn = { user: AuthUser; tokens: SessionTokens };
 
 /** Accounts that may sign in and stay signed in; suspended and deleted ones may not. */
 export const SIGN_IN_STATUSES: readonly AuthUser['status'][] = ['pending_profile', 'active'];
@@ -81,13 +89,12 @@ export class SessionService {
   start(
     tx: Transaction,
     user: AuthUser,
-    ipHash: string,
-    userAgent: string | undefined,
+    from: { ipHash: string; userAgent: string | undefined; secondFactor: boolean },
   ): Promise<SessionTokens> {
     return this.issue(
       tx,
       user,
-      { familyId: randomUUID(), ipHash, userAgent: userAgent?.slice(0, 200) ?? null },
+      { ...from, familyId: randomUUID(), userAgent: from.userAgent?.slice(0, 200) ?? null },
       isAdminRole(user.role) ? ADMIN_SESSION_ENDS : SLIDING_SESSION_ENDS,
     );
   }
@@ -111,6 +118,7 @@ export class SessionService {
           expiresAt: authSession.expiresAt,
           ipHash: authSession.ipHash,
           userAgent: authSession.userAgent,
+          secondFactor: authSession.secondFactor,
           rotated: sql<boolean>`${authSession.rotatedAt} is not null`,
           inGrace: sql<boolean>`coalesce(${authSession.rotatedAt} > now() - make_interval(secs => ${REUSE_GRACE_SEC}), false)`,
         })
@@ -148,14 +156,20 @@ export class SessionService {
         .update(authSession)
         .set({ rotatedAt: sql`now()` })
         .where(eq(authSession.id, row.id));
-      // The child keeps the parent's family, IP hash and user agent (where the device signed in).
+      // The child keeps the parent's family, IP hash and user agent (where the device signed in),
+      // and whether that sign-in used an authenticator code.
       // An admin's child keeps the parent's end, never later than 12 hours from now: a family
       // that started before the role did (a session from before this rule, a role set in psql)
       // gets cut to 12 hours instead of keeping 30 days. Everyone else slides another 30 days
       return this.issue(
         tx,
         row.user,
-        { familyId: row.familyId, ipHash: row.ipHash, userAgent: row.userAgent },
+        {
+          familyId: row.familyId,
+          ipHash: row.ipHash,
+          userAgent: row.userAgent,
+          secondFactor: row.secondFactor,
+        },
         isAdminRole(row.user.role)
           ? sql`least(${row.expiresAt}, ${ADMIN_SESSION_ENDS})`
           : SLIDING_SESSION_ENDS,
@@ -173,7 +187,11 @@ export class SessionService {
 
     const [user] = await withCampus(this.db, claims.campusId, (tx) =>
       tx
-        .select({ ...userColumns, familyId: authSession.familyId })
+        .select({
+          ...userColumns,
+          familyId: authSession.familyId,
+          secondFactor: authSession.secondFactor,
+        })
         .from(authSession)
         .innerJoin(appUser, eq(appUser.id, authSession.userId))
         .where(
@@ -286,7 +304,12 @@ export class SessionService {
   private async issue(
     tx: Transaction,
     user: AuthUser,
-    device: { familyId: string; ipHash: string; userAgent: string | null },
+    device: {
+      familyId: string;
+      ipHash: string;
+      userAgent: string | null;
+      secondFactor: boolean;
+    },
     expiresAt: SQL,
   ): Promise<SessionTokens> {
     const refreshToken = makeRefreshToken(user.campusId);
@@ -300,6 +323,7 @@ export class SessionService {
         tokenHash: hashRefreshToken(refreshToken),
         ipHash: device.ipHash,
         userAgent: device.userAgent,
+        secondFactor: device.secondFactor,
         expiresAt,
       })
       .returning({ id: authSession.id, expiresAt: authSession.expiresAt });
@@ -336,6 +360,20 @@ export async function endSessionsForRoleChange(tx: Transaction, userId: string):
  */
 export async function endSessionsForPasswordReset(tx: Transaction, userId: string): Promise<void> {
   await revoke(tx, [eq(authSession.userId, userId)], 'password_reset');
+}
+
+/**
+ * Signs a user out everywhere because their authenticator is new. False when the session that asks
+ * for it has ended in the meantime: then the caller must roll back.
+ */
+export async function endSessionsForAuthenticatorChange(
+  tx: Transaction,
+  { id, familyId }: SignedInUser,
+): Promise<boolean> {
+  const mine = eq(authSession.userId, id);
+  const own = await revoke(tx, [mine, eq(authSession.familyId, familyId)], 'authenticator_changed');
+  await revoke(tx, [mine], 'authenticator_changed');
+  return own > 0;
 }
 
 /**

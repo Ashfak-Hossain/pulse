@@ -22,7 +22,7 @@ import { AppModule } from '../src/app.module.js';
 import { OTP_MAILER } from '../src/auth/otp-mailer.js';
 import { RateLimiter } from '../src/auth/rate-limiter.js';
 import { DATABASE } from '../src/db/db.module.js';
-import { noLimits, recordingMailer, signIn } from './support/sign-in.js';
+import { noLimits, recordingMailer, signIn, turnOnAuthenticator } from './support/sign-in.js';
 
 // Every state-changing request must come from the app's own origin (OriginGuard)
 const origin = process.env.APP_ORIGIN ?? '';
@@ -56,11 +56,10 @@ describe('POST /admin/campuses, against a real database', () => {
     const req = request(app.getHttpServer()).post('/admin/campuses').set('Origin', origin);
     return (cookie === null ? req : req.set('Cookie', cookie)).send(body as object);
   };
-  // The role is read on every request, so the cookie signed in a moment ago carries it
   async function signInAs(role: 'campus_admin' | 'platform_admin', email: string) {
     const device = await signIn(app, mailer, origin, email);
     await owner.update(appUser).set({ role }).where(eq(appUser.id, device.userId));
-    return device;
+    return turnOnAuthenticator(app, origin, device);
   }
 
   const campusesWithSlug = (slug: string) =>

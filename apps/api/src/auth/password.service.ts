@@ -1,11 +1,27 @@
 import { BadRequestException, ConflictException, Inject, Injectable } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
-import type { AuthUser, RegisterBody, ResetPasswordBody, SignInBody } from '@pulse/contracts';
+import type {
+  AuthenticatorChallenge,
+  AuthUser,
+  RegisterBody,
+  ResetPasswordBody,
+  SignInBody,
+} from '@pulse/contracts';
 import { isWeakPassword, type PasswordOwner } from '@pulse/contracts/password-strength';
-import { and, appUser, eq, inArray, userPassword, withCampus, type Database } from '@pulse/db';
+import {
+  and,
+  appUser,
+  eq,
+  inArray,
+  userPassword,
+  withCampus,
+  type Database,
+  type Transaction,
+} from '@pulse/db';
 import { CampusService } from '../campus/campus.service.js';
 import type { Env } from '../config/env.js';
 import { DATABASE } from '../db/db.module.js';
+import { AuthenticatorService } from './authenticator.service.js';
 import { type Caller, knownBrowser } from './caller.js';
 import { deriveOtpKeys, hashIp, hashSubject, type OtpKeys } from './otp-code.js';
 import { OtpService, wrongCode } from './otp.service.js';
@@ -15,7 +31,7 @@ import {
   endSessionsForPasswordReset,
   SessionService,
   SIGN_IN_STATUSES,
-  type SessionTokens,
+  type SignedIn,
   userColumns,
 } from './session.service.js';
 
@@ -38,9 +54,6 @@ const LIMITS = {
   newPasswordPerKnownEmail: { name: 'new-password-known-email', max: 100, windowSec: 3600 },
 } as const satisfies Record<string, RateLimit>;
 
-/** The user for the response body, and the new session's tokens (they become cookies). */
-export type SignedIn = { user: AuthUser; tokens: SessionTokens };
-
 /**
  * Creates accounts with a password, signs in with it and resets it. Hashing takes about 20 ms, so
  * it always runs outside a transaction: a database connection must not wait for it.
@@ -56,6 +69,7 @@ export class PasswordService {
     private readonly campuses: CampusService,
     private readonly codes: OtpService,
     private readonly sessions: SessionService,
+    private readonly authenticators: AuthenticatorService,
   ) {
     // The same keys as OtpService: for the limits, and to check the known-browser cookie
     this.keys = deriveOtpKeys(config.get('OTP_PEPPER', { infer: true }));
@@ -89,7 +103,8 @@ export class PasswordService {
       if (!user) return 'account-exists';
 
       await tx.insert(userPassword).values({ userId: user.id, campusId: campus.id, passwordHash });
-      return { user, tokens: await this.sessions.start(tx, user, ipHash, caller.userAgent) };
+      const from = { ipHash, userAgent: caller.userAgent, secondFactor: false };
+      return { user, tokens: await this.sessions.start(tx, user, from) };
     });
 
     if (result === 'wrong-code') throw wrongCode();
@@ -103,8 +118,14 @@ export class PasswordService {
     return result;
   }
 
-  /** Sets a new password with an emailed code, ends every session and starts one here. */
-  async reset(input: ResetPasswordBody, caller: Caller): Promise<SignedIn> {
+  /**
+   * Sets a new password with an emailed code and ends every session. Starts one here, unless the
+   * account has an authenticator: then a stolen mailbox must not be enough to get in.
+   */
+  async reset(
+    input: ResetPasswordBody,
+    caller: Caller,
+  ): Promise<SignedIn | AuthenticatorChallenge> {
     const { email, password } = input;
     await this.countNewPassword(email, caller);
 
@@ -146,7 +167,7 @@ export class PasswordService {
         .onConflictDoUpdate({ target: userPassword.userId, set: { passwordHash } });
       await endSessionsForPasswordReset(tx, user.id);
       const ipHash = hashIp(this.keys, caller.ip);
-      return { user, tokens: await this.sessions.start(tx, user, ipHash, caller.userAgent) };
+      return this.sessionOrChallenge(tx, user, passwordHash, ipHash, caller.userAgent);
     });
     if (!result) throw wrongCode();
     return result;
@@ -166,7 +187,7 @@ export class PasswordService {
   }
 
   /** Every failure is one 400 after the same work, so nothing tells who has an account. */
-  async signIn(input: SignInBody, caller: Caller): Promise<SignedIn> {
+  async signIn(input: SignInBody, caller: Caller): Promise<SignedIn | AuthenticatorChallenge> {
     const { email, password } = input;
     const ipHash = hashIp(this.keys, caller.ip);
     const emailHash = hashSubject(this.keys, 'email', email);
@@ -223,7 +244,7 @@ export class PasswordService {
     return row;
   }
 
-  // Starts a session, and replaces a hash made with older settings. Undefined for a blocked account
+  // Starts a session (or asks for a code), and replaces a hash made with older settings. Undefined for a blocked account
   // or a password that is no longer right. The row is locked: a password reset waits, then
   // finds this session and ends it
   private async openSession(
@@ -231,7 +252,7 @@ export class PasswordService {
     password: string,
     ipHash: string,
     userAgent: string | undefined,
-  ): Promise<SignedIn | undefined> {
+  ): Promise<SignedIn | AuthenticatorChallenge | undefined> {
     const newHash = needsNewHash(stored.hash) ? await hashPassword(password) : undefined;
 
     const result = await withCampus(this.db, stored.campusId, async (tx) => {
@@ -255,13 +276,27 @@ export class PasswordService {
           .set({ passwordHash: newHash })
           .where(eq(userPassword.userId, stored.userId));
       }
-      return { user: row.user, tokens: await this.sessions.start(tx, row.user, ipHash, userAgent) };
+      return this.sessionOrChallenge(tx, row.user, newHash ?? row.hash, ipHash, userAgent);
     });
-    if (result?.changedTo === undefined) return result;
+    if (!result || !('changedTo' in result)) return result;
 
     // Changed since we read it. Another sign-in may only have renewed it, so check the new one
     if (!(await checkPassword(password, result.changedTo))) return undefined;
     return this.openSession({ ...stored, hash: result.changedTo }, password, ipHash, userAgent);
+  }
+
+  // Call it with the password row locked, see AuthenticatorService
+  private async sessionOrChallenge(
+    tx: Transaction,
+    user: AuthUser,
+    passwordHash: string,
+    ipHash: string,
+    userAgent: string | undefined,
+  ): Promise<SignedIn | AuthenticatorChallenge> {
+    const challenge = await this.authenticators.challengeFor(tx, user, passwordHash);
+    if (challenge) return challenge;
+    const from = { ipHash, userAgent, secondFactor: false };
+    return { user, tokens: await this.sessions.start(tx, user, from) };
   }
 }
 

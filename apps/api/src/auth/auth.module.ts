@@ -6,6 +6,8 @@ import { CampusModule } from '../campus/campus.module.js';
 import type { Env } from '../config/env.js';
 import { AuthCookies } from './auth-cookies.js';
 import { AuthGuard } from './auth.guard.js';
+import { AuthenticatorController } from './authenticator.controller.js';
+import { AuthenticatorService } from './authenticator.service.js';
 import { OtpController } from './otp.controller.js';
 import { LogOtpMailer, OTP_MAILER, type OtpMailer } from './otp-mailer.js';
 import { OtpService } from './otp.service.js';
@@ -18,10 +20,11 @@ import { OTP_SMTP, SmtpOtpMailer } from './smtp-otp-mailer.js';
 
 @Module({
   imports: [CampusModule],
-  controllers: [OtpController, PasswordController, SessionController],
+  controllers: [OtpController, PasswordController, AuthenticatorController, SessionController],
   providers: [
     OtpService,
     PasswordService,
+    AuthenticatorService,
     SessionService,
     AuthCookies,
     {

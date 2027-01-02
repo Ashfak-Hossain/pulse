@@ -20,13 +20,18 @@ import {
   recordingMailer,
   requestCode,
   signIn as signInOverHttp,
+  turnOnAuthenticator,
 } from './support/sign-in.js';
 
 const run = randomUUID().slice(0, 8);
 const domain = `session-${run}.test`;
 const origin = process.env.APP_ORIGIN ?? '';
 // What /probe/me answers: the user the guard attached, plus their session
-const signedInSchema = authUserSchema.extend({ sessionId: z.uuid(), familyId: z.uuid() });
+const signedInSchema = authUserSchema.extend({
+  sessionId: z.uuid(),
+  familyId: z.uuid(),
+  secondFactor: z.boolean(),
+});
 
 // Routes that exist only in this test, to exercise the global guards
 @Controller('probe')
@@ -199,12 +204,13 @@ describe('Sessions, cookies and guards over HTTP', () => {
 
   describe('@Roles', () => {
     it('reads the role from the database, not from the token', async () => {
-      const { userId, accessCookie } = await signIn();
-      await http().get('/probe/admin').set('Cookie', accessCookie).expect(403);
+      const device = await signInOverHttp(app, mailer, origin, `role-${run}@${domain}`);
+      const { userId, access } = await turnOnAuthenticator(app, origin, device);
+      await http().get('/probe/admin').set('Cookie', access).expect(403);
 
       // Same token (it still says "student"); the database now says campus_admin
       await owner.update(appUser).set({ role: 'campus_admin' }).where(eq(appUser.id, userId));
-      await http().get('/probe/admin').set('Cookie', accessCookie).expect(200);
+      await http().get('/probe/admin').set('Cookie', access).expect(200);
     });
 
     it('answers 401, not 403, when nobody is signed in', async () => {

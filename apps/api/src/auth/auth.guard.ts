@@ -8,7 +8,7 @@ import {
   UnauthorizedException,
 } from '@nestjs/common';
 import { Reflector } from '@nestjs/core';
-import { adminRoleSchema, type AuthUser } from '@pulse/contracts';
+import { adminRoleSchema, type AuthUser, isAdminRole } from '@pulse/contracts';
 import type { Request } from 'express';
 import { readAuthCookies } from './auth-cookies.js';
 import { SessionService, type SignedInUser } from './session.service.js';
@@ -37,7 +37,10 @@ export const CurrentUser = createParamDecorator(
   },
 );
 
-/** Global: every route needs a live session unless it is @Public(); @Roles() narrows it. */
+/**
+ * Global: every route needs a live session unless it is @Public(); @Roles() narrows it, and admin
+ * routes also need a session that used an authenticator code.
+ */
 @Injectable()
 export class AuthGuard implements CanActivate {
   constructor(
@@ -66,6 +69,15 @@ export class AuthGuard implements CanActivate {
 
     if (roles && !roles.includes(user.role)) {
       throw new ForbiddenException();
+    }
+
+    // An admin route is one that only admins may call. The session decides, not whether an
+    // authenticator exists: one that began with the password alone must not open it
+    if (roles?.every(isAdminRole) && !user.secondFactor) {
+      throw new ForbiddenException({
+        message: 'Set up an authenticator app first',
+        code: 'AUTHENTICATOR_REQUIRED',
+      });
     }
 
     return true;
