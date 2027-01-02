@@ -32,6 +32,6 @@ allowBuilds:
 # one (testcontainers → archiver → glob/minimatch, drizzle-kit → @esbuild-kit → esbuild).
 # Remove an entry once the upstream package ships the fix.
 overrides:
-  'glob@>=9.0.0 <14.0.2': ^14.0.4
-  'minimatch@>=7.0.0 <11.0.1': ^11.0.5
+  'glob@>=9.0.0 <15.0.14': ^15.0.14
+  'minimatch@>=7.0.0 <11.0.25': ^11.0.25
   'esbuild@<0.25.0': ^0.25.12
