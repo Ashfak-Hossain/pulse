@@ -329,9 +329,9 @@ describe('Authenticator app over HTTP', () => {
     it('sends a challenge that is not ours, or from before a reset, back to the password', async () => {
       const { email, secret, recoveryCodes } = await withAuthenticator();
       const old = await challengeFor(email);
-      expect(errorOf(await codeStep(`${old.slice(0, -2)}xx`, '123456').expect(400))).toBe(
-        'CHALLENGE_EXPIRED',
-      );
+      // Always another character, and not the last one: its spare bits can change without effect
+      const changed = old.slice(0, 20) + (old[20] === 'A' ? 'B' : 'A') + old.slice(21);
+      expect(errorOf(await codeStep(changed, '123456').expect(400))).toBe('CHALLENGE_EXPIRED');
 
       const { requestId, code } = await requestCode(app, mailer, origin, email, 'reset');
       const reset = await post('/auth/password/reset', {

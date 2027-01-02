@@ -1,4 +1,5 @@
 import fc from 'fast-check';
+import { cellsWithin } from '@pulse/geo';
 import { describe, expect, it } from 'vitest';
 import { groupRoute, isFeasible, planPairs, type TripRequest } from '../src/index.js';
 import { bestTotalWeight, context, GATE, homeAt, MINUTE, request } from './support.js';
@@ -34,11 +35,12 @@ const crowdAndShuffledArb = fc
     fc.tuple(fc.constant(crowd), fc.shuffledSubarray(crowd, { minLength: crowd.length })),
   );
 
-// Every pair worth forming, found without candidatePairs
+// Every pair worth forming, found without candidatePairs: close enough, feasible, and saving metres
 function usefulPairs(requests: readonly TripRequest[]): Array<[number, number, number]> {
   return requests.flatMap((a, i) =>
     requests.slice(i + 1).flatMap((b, offset): Array<[number, number, number]> => {
-      if (!isFeasible([a, b], ctx)) return [];
+      const near = cellsWithin(a.homeCell, ctx.params.ringK).includes(b.homeCell);
+      if (!near || !isFeasible([a, b], ctx)) return [];
       const { savedMetres } = groupRoute([a, b], ctx);
       return savedMetres > 0 ? [[i, i + 1 + offset, savedMetres]] : [];
     }),
@@ -64,6 +66,13 @@ describe('planPairs', () => {
 
     expect(isFeasible(atTheGate, ctx)).toBe(true);
     expect(planPairs(atTheGate, ctx)).toEqual([]);
+  });
+
+  it('leaves riders apart who live too far from each other, even on the same road', () => {
+    const requests = [1, 4.5].map((km) => request(`${km} km`, { homeCell: homeAt(km) }));
+
+    expect(isFeasible(requests, ctx)).toBe(true);
+    expect(planPairs(requests, ctx)).toEqual([]);
   });
 
   it('saves as much as the best set of pairs, in any input order', () => {
